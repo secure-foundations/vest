@@ -1807,7 +1807,7 @@ mod exec_impls {
             Opt(PrefixTagged(U8, 10, Const10Fmt)).serialize_into(x, obuf);
             Star(PrefixTagged(U8, 11, AFmt)).serialize_into(y, obuf);
             Opt(PrefixTagged(U8, 12, BFmt)).serialize_into(z, obuf);
-            Star(PrefixTagged(U8, 13, MsgFmt)).serialize_into(w, obuf);
+            RepeatTillEnd(PrefixTagged(U8, 13, MsgFmt)).serialize_into(w, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -1822,7 +1822,7 @@ mod exec_impls {
             let l1 = (Opt(PrefixTagged(U8, 10, Const10Fmt))).prepare(x)?;
             let l2 = (Star(PrefixTagged(U8, 11, AFmt))).prepare(y)?;
             let l3 = (Opt(PrefixTagged(U8, 12, BFmt))).prepare(z)?;
-            let l4 = (Star(PrefixTagged(U8, 13, MsgFmt))).prepare(w)?;
+            let l4 = (RepeatTillEnd(PrefixTagged(U8, 13, MsgFmt))).prepare(w)?;
             let total_len = l1
                 .checked_add(l2)
                 .ok_or(PreSerializeError::length_too_large())?

@@ -1403,7 +1403,7 @@ mod exec_impls {
             let ResponderIdList { l, list } = v;
 
             U16Le.serialize_into(l, obuf);
-            ExactLen(*l, Star(ResponderIdFmt)).serialize_into(list, obuf);
+            ExactLen(*l, RepeatTillEnd(ResponderIdFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -1422,7 +1422,7 @@ mod exec_impls {
                     (U16Le).prepare(l)
                 }
             }?;
-            let l2 = (ExactLen(*l, Star(ResponderIdFmt))).prepare(list)?;
+            let l2 = (ExactLen(*l, RepeatTillEnd(ResponderIdFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }

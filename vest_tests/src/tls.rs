@@ -3979,45 +3979,48 @@ impl ExtensionType {
     pub open spec fn structural_valid(input: ExtensionTypeInner) -> bool {
         match input {
             L(x) =>
-                x == 0
-                    || x == 1
-                    || x == 5
-                    || x == 10
-                    || x == 11
-                    || x == 13
-                    || x == 14
-                    || x == 15
-                    || x == 16
-                    || x == 17
-                    || x == 18
-                    || x == 19
-                    || x == 20
-                    || x == 21
-                    || x == 22
-                    || x == 23
-                    || x == 27
-                    || x == 28
-                    || x == 34
-                    || x == 35
-                    || x == 39
-                    || x == 41
-                    || x == 42
-                    || x == 43
-                    || x == 44
-                    || x == 45
-                    || x == 47
-                    || x == 48
-                    || x == 49
-                    || x == 50
-                    || x == 51
-                    || x == 52
-                    || x == 55
-                    || x == 56
-                    || x == 57
-                    || x == 58
-                    || x == 64768
-                    || x == 65037
-                    || x == 65281,
+                match x {
+                    0 => true,
+                    1 => true,
+                    5 => true,
+                    10 => true,
+                    11 => true,
+                    13 => true,
+                    14 => true,
+                    15 => true,
+                    16 => true,
+                    17 => true,
+                    18 => true,
+                    19 => true,
+                    20 => true,
+                    21 => true,
+                    22 => true,
+                    23 => true,
+                    27 => true,
+                    28 => true,
+                    34 => true,
+                    35 => true,
+                    39 => true,
+                    41 => true,
+                    42 => true,
+                    43 => true,
+                    44 => true,
+                    45 => true,
+                    47 => true,
+                    48 => true,
+                    49 => true,
+                    50 => true,
+                    51 => true,
+                    52 => true,
+                    55 => true,
+                    56 => true,
+                    57 => true,
+                    58 => true,
+                    64768 => true,
+                    65037 => true,
+                    65281 => true,
+                    _ => false,
+                },
             R(x) => true,
         }
     }
@@ -8874,35 +8877,38 @@ impl AlertDescription {
     pub open spec fn structural_valid(input: AlertDescriptionInner) -> bool {
         match input {
             L(x) =>
-                x == 0
-                    || x == 10
-                    || x == 20
-                    || x == 22
-                    || x == 40
-                    || x == 42
-                    || x == 43
-                    || x == 44
-                    || x == 45
-                    || x == 46
-                    || x == 47
-                    || x == 48
-                    || x == 49
-                    || x == 50
-                    || x == 51
-                    || x == 70
-                    || x == 71
-                    || x == 80
-                    || x == 86
-                    || x == 90
-                    || x == 109
-                    || x == 110
-                    || x == 112
-                    || x == 113
-                    || x == 115
-                    || x == 116
-                    || x == 117
-                    || x == 120
-                    || x == 121,
+                match x {
+                    0 => true,
+                    10 => true,
+                    20 => true,
+                    22 => true,
+                    40 => true,
+                    42 => true,
+                    43 => true,
+                    44 => true,
+                    45 => true,
+                    46 => true,
+                    47 => true,
+                    48 => true,
+                    49 => true,
+                    50 => true,
+                    51 => true,
+                    70 => true,
+                    71 => true,
+                    80 => true,
+                    86 => true,
+                    90 => true,
+                    109 => true,
+                    110 => true,
+                    112 => true,
+                    113 => true,
+                    115 => true,
+                    116 => true,
+                    117 => true,
+                    120 => true,
+                    121 => true,
+                    _ => false,
+                },
             R(x) => true,
         }
     }
@@ -39285,45 +39291,50 @@ mod exec_impls {
                 ExtensionType::EchOuterExtensions => 64768,
                 ExtensionType::EncryptedClientHello => 65037,
                 ExtensionType::RenegotiationInfo => 65281,
-                ExtensionType::Unknown(x) if x != 0
-                    &&x != 1
-                    &&x != 5
-                    &&x != 10
-                    &&x != 11
-                    &&x != 13
-                    &&x != 14
-                    &&x != 15
-                    &&x != 16
-                    &&x != 17
-                    &&x != 18
-                    &&x != 19
-                    &&x != 20
-                    &&x != 21
-                    &&x != 22
-                    &&x != 23
-                    &&x != 27
-                    &&x != 28
-                    &&x != 34
-                    &&x != 35
-                    &&x != 39
-                    &&x != 41
-                    &&x != 42
-                    &&x != 43
-                    &&x != 44
-                    &&x != 45
-                    &&x != 47
-                    &&x != 48
-                    &&x != 49
-                    &&x != 50
-                    &&x != 51
-                    &&x != 52
-                    &&x != 55
-                    &&x != 56
-                    &&x != 57
-                    &&x != 58
-                    &&x != 64768
-                    &&x != 65037
-                    &&x != 65281 =>
+                ExtensionType::Unknown(x) if !(
+                    match x {
+                        0 => true,
+                        1 => true,
+                        5 => true,
+                        10 => true,
+                        11 => true,
+                        13 => true,
+                        14 => true,
+                        15 => true,
+                        16 => true,
+                        17 => true,
+                        18 => true,
+                        19 => true,
+                        20 => true,
+                        21 => true,
+                        22 => true,
+                        23 => true,
+                        27 => true,
+                        28 => true,
+                        34 => true,
+                        35 => true,
+                        39 => true,
+                        41 => true,
+                        42 => true,
+                        43 => true,
+                        44 => true,
+                        45 => true,
+                        47 => true,
+                        48 => true,
+                        49 => true,
+                        50 => true,
+                        51 => true,
+                        52 => true,
+                        55 => true,
+                        56 => true,
+                        57 => true,
+                        58 => true,
+                        64768 => true,
+                        65037 => true,
+                        65281 => true,
+                        _ => false,
+                    }
+                ) =>
                     x,
                 _ => return Err(PreSerializeError::not_compliant(ComplianceErrorKind::InvalidTag)),
             };
@@ -39513,7 +39524,7 @@ mod exec_impls {
             let ServerNameList { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(ServerNameFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(ServerNameFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -39532,7 +39543,7 @@ mod exec_impls {
                     (U16Be).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(ServerNameFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(ServerNameFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -39813,7 +39824,7 @@ mod exec_impls {
             let ResponderIdList { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(ResponderIdFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(ResponderIdFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -39826,7 +39837,7 @@ mod exec_impls {
             reveal(ResponderIdListSpec::into_structural);
             let ResponderIdList { len, list } = v;
             let l1 = (U16Be).prepare(len)?;
-            let l2 = (ExactLen(*len, Star(ResponderIdFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(ResponderIdFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -40055,7 +40066,7 @@ mod exec_impls {
             let NamedGroupList { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(NamedGroupFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(NamedGroupFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -40074,7 +40085,7 @@ mod exec_impls {
                     (U16Be).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(NamedGroupFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(NamedGroupFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -40181,7 +40192,7 @@ mod exec_impls {
             let EcPointFormatList { len, list } = v;
 
             U8.serialize_into(len, obuf);
-            ExactLen(*len, Star(EcPointFormatFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(EcPointFormatFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -40200,7 +40211,7 @@ mod exec_impls {
                     (U8).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(EcPointFormatFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(EcPointFormatFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -40370,7 +40381,7 @@ mod exec_impls {
             let SignatureSchemeList { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(SignatureSchemeFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(SignatureSchemeFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -40389,7 +40400,7 @@ mod exec_impls {
                     (U16Be).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(SignatureSchemeFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(SignatureSchemeFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -40566,7 +40577,7 @@ mod exec_impls {
             let ProtocolNameList { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(ProtocolNameFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(ProtocolNameFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -40585,7 +40596,7 @@ mod exec_impls {
                     (U16Be).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(ProtocolNameFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(ProtocolNameFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -40795,7 +40806,7 @@ mod exec_impls {
             let SignedCertificateTimestampList { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(SerializedSctFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(SerializedSctFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -40817,7 +40828,7 @@ mod exec_impls {
                     (U16Be).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(SerializedSctFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(SerializedSctFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -40921,7 +40932,7 @@ mod exec_impls {
             let CertificateTypeList { len, list } = v;
 
             U8.serialize_into(len, obuf);
-            ExactLen(*len, Star(CertificateTypeFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(CertificateTypeFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -40940,7 +40951,7 @@ mod exec_impls {
                     (U8).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(CertificateTypeFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(CertificateTypeFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -41122,7 +41133,7 @@ mod exec_impls {
             let SrtpProtectionProfiles { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(SrtpProtectionProfileFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(SrtpProtectionProfileFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -41141,7 +41152,7 @@ mod exec_impls {
                     (U16Be).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(SrtpProtectionProfileFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(SrtpProtectionProfileFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -41416,7 +41427,10 @@ mod exec_impls {
             let CertificateCompressionAlgorithms { len, list } = v;
 
             U8.serialize_into(len, obuf);
-            ExactLen(*len, Star(CertificateCompressionAlgorithmFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(CertificateCompressionAlgorithmFmt)).serialize_into(
+                list,
+                obuf,
+            );
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -41438,7 +41452,9 @@ mod exec_impls {
                     (U8).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(CertificateCompressionAlgorithmFmt))).prepare(list)?;
+            let l2 = (
+                ExactLen(*len, RepeatTillEnd(CertificateCompressionAlgorithmFmt))
+            ).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -42113,7 +42129,7 @@ mod exec_impls {
             let HpkeSymmetricCipherSuites { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(HpkeSymmetricCipherSuiteFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(HpkeSymmetricCipherSuiteFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -42132,7 +42148,7 @@ mod exec_impls {
                     (U16Be).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(HpkeSymmetricCipherSuiteFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(HpkeSymmetricCipherSuiteFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -42366,7 +42382,7 @@ mod exec_impls {
             let EchConfigExtensions { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(EchConfigExtensionFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(EchConfigExtensionFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -42379,7 +42395,7 @@ mod exec_impls {
             reveal(EchConfigExtensionsSpec::into_structural);
             let EchConfigExtensions { len, list } = v;
             let l1 = (U16Be).prepare(len)?;
-            let l2 = (ExactLen(*len, Star(EchConfigExtensionFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(EchConfigExtensionFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -42708,7 +42724,7 @@ mod exec_impls {
             let EchConfigList { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(EchConfigFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(EchConfigFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -42727,7 +42743,7 @@ mod exec_impls {
                     (U16Be).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(EchConfigFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(EchConfigFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -43071,7 +43087,7 @@ mod exec_impls {
             let EchOuterExtensions { len, list } = v;
 
             U8.serialize_into(len, obuf);
-            ExactLen(*len, Star(ExtensionTypeFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(ExtensionTypeFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -43090,7 +43106,7 @@ mod exec_impls {
                     (U8).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(ExtensionTypeFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(ExtensionTypeFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -43300,7 +43316,7 @@ mod exec_impls {
             let PskIdentities { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(PskIdentityFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(PskIdentityFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -43319,7 +43335,7 @@ mod exec_impls {
                     (U16Be).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(PskIdentityFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(PskIdentityFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -43375,7 +43391,7 @@ mod exec_impls {
             let PskBinderEntries { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(PskBinderEntryFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(PskBinderEntryFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -43394,7 +43410,7 @@ mod exec_impls {
                     (U16Be).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(PskBinderEntryFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(PskBinderEntryFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -43580,7 +43596,7 @@ mod exec_impls {
             let SupportedVersions { len, list } = v;
 
             U8.serialize_into(len, obuf);
-            ExactLen(*len, Star(ProtocolVersionFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(ProtocolVersionFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -43599,7 +43615,7 @@ mod exec_impls {
                     (U8).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(ProtocolVersionFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(ProtocolVersionFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -43824,7 +43840,7 @@ mod exec_impls {
             let PskKeyExchangeModes { len, list } = v;
 
             U8.serialize_into(len, obuf);
-            ExactLen(*len, Star(PskKeyExchangeModeFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(PskKeyExchangeModeFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -43843,7 +43859,7 @@ mod exec_impls {
                     (U8).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(PskKeyExchangeModeFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(PskKeyExchangeModeFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -43976,7 +43992,7 @@ mod exec_impls {
             let CertificateAuthorities { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(DistinguishedNameFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(DistinguishedNameFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -43995,7 +44011,7 @@ mod exec_impls {
                     (U16Be).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(DistinguishedNameFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(DistinguishedNameFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -44165,7 +44181,7 @@ mod exec_impls {
             let OidFilters { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(OidFilterFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(OidFilterFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -44178,7 +44194,7 @@ mod exec_impls {
             reveal(OidFiltersSpec::into_structural);
             let OidFilters { len, list } = v;
             let l1 = (U16Be).prepare(len)?;
-            let l2 = (ExactLen(*len, Star(OidFilterFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(OidFilterFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -44700,7 +44716,7 @@ mod exec_impls {
             let KeyShareClientHello { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(KeyShareEntryFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(KeyShareEntryFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -44713,7 +44729,7 @@ mod exec_impls {
             reveal(KeyShareClientHelloSpec::into_structural);
             let KeyShareClientHello { len, list } = v;
             let l1 = (U16Be).prepare(len)?;
-            let l2 = (ExactLen(*len, Star(KeyShareEntryFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(KeyShareEntryFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -46130,35 +46146,40 @@ mod exec_impls {
                 AlertDescription::GeneralError => 117,
                 AlertDescription::NoApplicationProtocol => 120,
                 AlertDescription::EchRequired => 121,
-                AlertDescription::Unknown(x) if x != 0
-                    &&x != 10
-                    &&x != 20
-                    &&x != 22
-                    &&x != 40
-                    &&x != 42
-                    &&x != 43
-                    &&x != 44
-                    &&x != 45
-                    &&x != 46
-                    &&x != 47
-                    &&x != 48
-                    &&x != 49
-                    &&x != 50
-                    &&x != 51
-                    &&x != 70
-                    &&x != 71
-                    &&x != 80
-                    &&x != 86
-                    &&x != 90
-                    &&x != 109
-                    &&x != 110
-                    &&x != 112
-                    &&x != 113
-                    &&x != 115
-                    &&x != 116
-                    &&x != 117
-                    &&x != 120
-                    &&x != 121 =>
+                AlertDescription::Unknown(x) if !(
+                    match x {
+                        0 => true,
+                        10 => true,
+                        20 => true,
+                        22 => true,
+                        40 => true,
+                        42 => true,
+                        43 => true,
+                        44 => true,
+                        45 => true,
+                        46 => true,
+                        47 => true,
+                        48 => true,
+                        49 => true,
+                        50 => true,
+                        51 => true,
+                        70 => true,
+                        71 => true,
+                        80 => true,
+                        86 => true,
+                        90 => true,
+                        109 => true,
+                        110 => true,
+                        112 => true,
+                        113 => true,
+                        115 => true,
+                        116 => true,
+                        117 => true,
+                        120 => true,
+                        121 => true,
+                        _ => false,
+                    }
+                ) =>
                     x,
                 _ => return Err(PreSerializeError::not_compliant(ComplianceErrorKind::InvalidTag)),
             };
@@ -46710,7 +46731,7 @@ mod exec_impls {
             let CipherSuiteList { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(CipherSuiteFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(CipherSuiteFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -46729,7 +46750,7 @@ mod exec_impls {
                     (U16Be).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(CipherSuiteFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(CipherSuiteFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -47239,7 +47260,7 @@ mod exec_impls {
             let ClientHelloExtensions { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(ClientHelloExtensionFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(ClientHelloExtensionFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -47258,7 +47279,7 @@ mod exec_impls {
                     (U16Be).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(ClientHelloExtensionFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(ClientHelloExtensionFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -47316,7 +47337,7 @@ mod exec_impls {
             let ServerHelloExtensions { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(ServerHelloExtensionFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(ServerHelloExtensionFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -47335,7 +47356,7 @@ mod exec_impls {
                     (U16Be).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(ServerHelloExtensionFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(ServerHelloExtensionFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -47393,7 +47414,7 @@ mod exec_impls {
             let HelloRetryRequestExtensions { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(HelloRetryRequestExtensionFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(HelloRetryRequestExtensionFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -47412,7 +47433,7 @@ mod exec_impls {
                     (U16Be).prepare(len)
                 }
             }?;
-            let l2 = (ExactLen(*len, Star(HelloRetryRequestExtensionFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(HelloRetryRequestExtensionFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -47466,7 +47487,7 @@ mod exec_impls {
             let EncryptedExtensions { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(EncryptedExtensionFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(EncryptedExtensionFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -47479,7 +47500,7 @@ mod exec_impls {
             reveal(EncryptedExtensionsSpec::into_structural);
             let EncryptedExtensions { len, list } = v;
             let l1 = (U16Be).prepare(len)?;
-            let l2 = (ExactLen(*len, Star(EncryptedExtensionFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(EncryptedExtensionFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -47533,7 +47554,10 @@ mod exec_impls {
             let CertificateRequestExtensions { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(CertificateRequestExtensionFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(CertificateRequestExtensionFmt)).serialize_into(
+                list,
+                obuf,
+            );
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -47549,7 +47573,7 @@ mod exec_impls {
             reveal(CertificateRequestExtensionsSpec::into_structural);
             let CertificateRequestExtensions { len, list } = v;
             let l1 = (U16Be).prepare(len)?;
-            let l2 = (ExactLen(*len, Star(CertificateRequestExtensionFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(CertificateRequestExtensionFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -47603,7 +47627,7 @@ mod exec_impls {
             let CertificateEntryExtensions { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(CertificateEntryExtensionFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(CertificateEntryExtensionFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -47616,7 +47640,7 @@ mod exec_impls {
             reveal(CertificateEntryExtensionsSpec::into_structural);
             let CertificateEntryExtensions { len, list } = v;
             let l1 = (U16Be).prepare(len)?;
-            let l2 = (ExactLen(*len, Star(CertificateEntryExtensionFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(CertificateEntryExtensionFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -47670,7 +47694,7 @@ mod exec_impls {
             let NewSessionTicketExtensions { len, list } = v;
 
             U16Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(NewSessionTicketExtensionFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(NewSessionTicketExtensionFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -47683,7 +47707,7 @@ mod exec_impls {
             reveal(NewSessionTicketExtensionsSpec::into_structural);
             let NewSessionTicketExtensions { len, list } = v;
             let l1 = (U16Be).prepare(len)?;
-            let l2 = (ExactLen(*len, Star(NewSessionTicketExtensionFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(NewSessionTicketExtensionFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -47920,7 +47944,7 @@ mod exec_impls {
             let CertificateList { len, list } = v;
 
             U24Be.serialize_into(len, obuf);
-            ExactLen(*len, Star(CertificateEntryFmt)).serialize_into(list, obuf);
+            ExactLen(*len, RepeatTillEnd(CertificateEntryFmt)).serialize_into(list, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -47933,7 +47957,7 @@ mod exec_impls {
             reveal(CertificateListSpec::into_structural);
             let CertificateList { len, list } = v;
             let l1 = (U24Be).prepare(len)?;
-            let l2 = (ExactLen(*len, Star(CertificateEntryFmt))).prepare(list)?;
+            let l2 = (ExactLen(*len, RepeatTillEnd(CertificateEntryFmt))).prepare(list)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }
@@ -49111,45 +49135,50 @@ mod exec_impls {
                     (Tail).prepare(v),
                 (ExtensionType::QuicTransportParameters, ClientHelloExtensionData::Default(v)) =>
                     (Tail).prepare(v),
-                (ExtensionType::Unknown(x), ClientHelloExtensionData::Default(v)) if x != 0
-                    &&x != 1
-                    &&x != 5
-                    &&x != 10
-                    &&x != 11
-                    &&x != 13
-                    &&x != 14
-                    &&x != 15
-                    &&x != 16
-                    &&x != 17
-                    &&x != 18
-                    &&x != 19
-                    &&x != 20
-                    &&x != 21
-                    &&x != 22
-                    &&x != 23
-                    &&x != 27
-                    &&x != 28
-                    &&x != 34
-                    &&x != 35
-                    &&x != 39
-                    &&x != 41
-                    &&x != 42
-                    &&x != 43
-                    &&x != 44
-                    &&x != 45
-                    &&x != 47
-                    &&x != 48
-                    &&x != 49
-                    &&x != 50
-                    &&x != 51
-                    &&x != 52
-                    &&x != 55
-                    &&x != 56
-                    &&x != 57
-                    &&x != 58
-                    &&x != 64768
-                    &&x != 65037
-                    &&x != 65281 =>
+                (ExtensionType::Unknown(x), ClientHelloExtensionData::Default(v)) if !(
+                    match x {
+                        0 => true,
+                        1 => true,
+                        5 => true,
+                        10 => true,
+                        11 => true,
+                        13 => true,
+                        14 => true,
+                        15 => true,
+                        16 => true,
+                        17 => true,
+                        18 => true,
+                        19 => true,
+                        20 => true,
+                        21 => true,
+                        22 => true,
+                        23 => true,
+                        27 => true,
+                        28 => true,
+                        34 => true,
+                        35 => true,
+                        39 => true,
+                        41 => true,
+                        42 => true,
+                        43 => true,
+                        44 => true,
+                        45 => true,
+                        47 => true,
+                        48 => true,
+                        49 => true,
+                        50 => true,
+                        51 => true,
+                        52 => true,
+                        55 => true,
+                        56 => true,
+                        57 => true,
+                        58 => true,
+                        64768 => true,
+                        65037 => true,
+                        65281 => true,
+                        _ => false,
+                    }
+                ) =>
                     (Tail).prepare(v),
                 _ => Err(PreSerializeError::not_compliant(ComplianceErrorKind::InvalidTag)),
             }
@@ -49321,45 +49350,50 @@ mod exec_impls {
                     (Tail).prepare(v),
                 (ExtensionType::RenegotiationInfo, ServerHelloExtensionData::Default(v)) =>
                     (Tail).prepare(v),
-                (ExtensionType::Unknown(x), ServerHelloExtensionData::Default(v)) if x != 0
-                    &&x != 1
-                    &&x != 5
-                    &&x != 10
-                    &&x != 11
-                    &&x != 13
-                    &&x != 14
-                    &&x != 15
-                    &&x != 16
-                    &&x != 17
-                    &&x != 18
-                    &&x != 19
-                    &&x != 20
-                    &&x != 21
-                    &&x != 22
-                    &&x != 23
-                    &&x != 27
-                    &&x != 28
-                    &&x != 34
-                    &&x != 35
-                    &&x != 39
-                    &&x != 41
-                    &&x != 42
-                    &&x != 43
-                    &&x != 44
-                    &&x != 45
-                    &&x != 47
-                    &&x != 48
-                    &&x != 49
-                    &&x != 50
-                    &&x != 51
-                    &&x != 52
-                    &&x != 55
-                    &&x != 56
-                    &&x != 57
-                    &&x != 58
-                    &&x != 64768
-                    &&x != 65037
-                    &&x != 65281 =>
+                (ExtensionType::Unknown(x), ServerHelloExtensionData::Default(v)) if !(
+                    match x {
+                        0 => true,
+                        1 => true,
+                        5 => true,
+                        10 => true,
+                        11 => true,
+                        13 => true,
+                        14 => true,
+                        15 => true,
+                        16 => true,
+                        17 => true,
+                        18 => true,
+                        19 => true,
+                        20 => true,
+                        21 => true,
+                        22 => true,
+                        23 => true,
+                        27 => true,
+                        28 => true,
+                        34 => true,
+                        35 => true,
+                        39 => true,
+                        41 => true,
+                        42 => true,
+                        43 => true,
+                        44 => true,
+                        45 => true,
+                        47 => true,
+                        48 => true,
+                        49 => true,
+                        50 => true,
+                        51 => true,
+                        52 => true,
+                        55 => true,
+                        56 => true,
+                        57 => true,
+                        58 => true,
+                        64768 => true,
+                        65037 => true,
+                        65281 => true,
+                        _ => false,
+                    }
+                ) =>
                     (Tail).prepare(v),
                 _ => Err(PreSerializeError::not_compliant(ComplianceErrorKind::InvalidTag)),
             }
@@ -49570,45 +49604,50 @@ mod exec_impls {
                     (Tail).prepare(v),
                 (ExtensionType::RenegotiationInfo, HelloRetryRequestExtensionData::Default(v)) =>
                     (Tail).prepare(v),
-                (ExtensionType::Unknown(x), HelloRetryRequestExtensionData::Default(v)) if x != 0
-                    &&x != 1
-                    &&x != 5
-                    &&x != 10
-                    &&x != 11
-                    &&x != 13
-                    &&x != 14
-                    &&x != 15
-                    &&x != 16
-                    &&x != 17
-                    &&x != 18
-                    &&x != 19
-                    &&x != 20
-                    &&x != 21
-                    &&x != 22
-                    &&x != 23
-                    &&x != 27
-                    &&x != 28
-                    &&x != 34
-                    &&x != 35
-                    &&x != 39
-                    &&x != 41
-                    &&x != 42
-                    &&x != 43
-                    &&x != 44
-                    &&x != 45
-                    &&x != 47
-                    &&x != 48
-                    &&x != 49
-                    &&x != 50
-                    &&x != 51
-                    &&x != 52
-                    &&x != 55
-                    &&x != 56
-                    &&x != 57
-                    &&x != 58
-                    &&x != 64768
-                    &&x != 65037
-                    &&x != 65281 =>
+                (ExtensionType::Unknown(x), HelloRetryRequestExtensionData::Default(v)) if !(
+                    match x {
+                        0 => true,
+                        1 => true,
+                        5 => true,
+                        10 => true,
+                        11 => true,
+                        13 => true,
+                        14 => true,
+                        15 => true,
+                        16 => true,
+                        17 => true,
+                        18 => true,
+                        19 => true,
+                        20 => true,
+                        21 => true,
+                        22 => true,
+                        23 => true,
+                        27 => true,
+                        28 => true,
+                        34 => true,
+                        35 => true,
+                        39 => true,
+                        41 => true,
+                        42 => true,
+                        43 => true,
+                        44 => true,
+                        45 => true,
+                        47 => true,
+                        48 => true,
+                        49 => true,
+                        50 => true,
+                        51 => true,
+                        52 => true,
+                        55 => true,
+                        56 => true,
+                        57 => true,
+                        58 => true,
+                        64768 => true,
+                        65037 => true,
+                        65281 => true,
+                        _ => false,
+                    }
+                ) =>
                     (Tail).prepare(v),
                 _ => Err(PreSerializeError::not_compliant(ComplianceErrorKind::InvalidTag)),
             }
@@ -49882,45 +49921,50 @@ mod exec_impls {
                     (Tail).prepare(v),
                 (ExtensionType::RenegotiationInfo, EncryptedExtensionData::Default(v)) =>
                     (Tail).prepare(v),
-                (ExtensionType::Unknown(x), EncryptedExtensionData::Default(v)) if x != 0
-                    &&x != 1
-                    &&x != 5
-                    &&x != 10
-                    &&x != 11
-                    &&x != 13
-                    &&x != 14
-                    &&x != 15
-                    &&x != 16
-                    &&x != 17
-                    &&x != 18
-                    &&x != 19
-                    &&x != 20
-                    &&x != 21
-                    &&x != 22
-                    &&x != 23
-                    &&x != 27
-                    &&x != 28
-                    &&x != 34
-                    &&x != 35
-                    &&x != 39
-                    &&x != 41
-                    &&x != 42
-                    &&x != 43
-                    &&x != 44
-                    &&x != 45
-                    &&x != 47
-                    &&x != 48
-                    &&x != 49
-                    &&x != 50
-                    &&x != 51
-                    &&x != 52
-                    &&x != 55
-                    &&x != 56
-                    &&x != 57
-                    &&x != 58
-                    &&x != 64768
-                    &&x != 65037
-                    &&x != 65281 =>
+                (ExtensionType::Unknown(x), EncryptedExtensionData::Default(v)) if !(
+                    match x {
+                        0 => true,
+                        1 => true,
+                        5 => true,
+                        10 => true,
+                        11 => true,
+                        13 => true,
+                        14 => true,
+                        15 => true,
+                        16 => true,
+                        17 => true,
+                        18 => true,
+                        19 => true,
+                        20 => true,
+                        21 => true,
+                        22 => true,
+                        23 => true,
+                        27 => true,
+                        28 => true,
+                        34 => true,
+                        35 => true,
+                        39 => true,
+                        41 => true,
+                        42 => true,
+                        43 => true,
+                        44 => true,
+                        45 => true,
+                        47 => true,
+                        48 => true,
+                        49 => true,
+                        50 => true,
+                        51 => true,
+                        52 => true,
+                        55 => true,
+                        56 => true,
+                        57 => true,
+                        58 => true,
+                        64768 => true,
+                        65037 => true,
+                        65281 => true,
+                        _ => false,
+                    }
+                ) =>
                     (Tail).prepare(v),
                 _ => Err(PreSerializeError::not_compliant(ComplianceErrorKind::InvalidTag)),
             }
@@ -50189,45 +50233,50 @@ mod exec_impls {
                     (Tail).prepare(v),
                 (ExtensionType::RenegotiationInfo, CertificateRequestExtensionData::Default(v)) =>
                     (Tail).prepare(v),
-                (ExtensionType::Unknown(x), CertificateRequestExtensionData::Default(v)) if x != 0
-                    &&x != 1
-                    &&x != 5
-                    &&x != 10
-                    &&x != 11
-                    &&x != 13
-                    &&x != 14
-                    &&x != 15
-                    &&x != 16
-                    &&x != 17
-                    &&x != 18
-                    &&x != 19
-                    &&x != 20
-                    &&x != 21
-                    &&x != 22
-                    &&x != 23
-                    &&x != 27
-                    &&x != 28
-                    &&x != 34
-                    &&x != 35
-                    &&x != 39
-                    &&x != 41
-                    &&x != 42
-                    &&x != 43
-                    &&x != 44
-                    &&x != 45
-                    &&x != 47
-                    &&x != 48
-                    &&x != 49
-                    &&x != 50
-                    &&x != 51
-                    &&x != 52
-                    &&x != 55
-                    &&x != 56
-                    &&x != 57
-                    &&x != 58
-                    &&x != 64768
-                    &&x != 65037
-                    &&x != 65281 =>
+                (ExtensionType::Unknown(x), CertificateRequestExtensionData::Default(v)) if !(
+                    match x {
+                        0 => true,
+                        1 => true,
+                        5 => true,
+                        10 => true,
+                        11 => true,
+                        13 => true,
+                        14 => true,
+                        15 => true,
+                        16 => true,
+                        17 => true,
+                        18 => true,
+                        19 => true,
+                        20 => true,
+                        21 => true,
+                        22 => true,
+                        23 => true,
+                        27 => true,
+                        28 => true,
+                        34 => true,
+                        35 => true,
+                        39 => true,
+                        41 => true,
+                        42 => true,
+                        43 => true,
+                        44 => true,
+                        45 => true,
+                        47 => true,
+                        48 => true,
+                        49 => true,
+                        50 => true,
+                        51 => true,
+                        52 => true,
+                        55 => true,
+                        56 => true,
+                        57 => true,
+                        58 => true,
+                        64768 => true,
+                        65037 => true,
+                        65281 => true,
+                        _ => false,
+                    }
+                ) =>
                     (Tail).prepare(v),
                 _ => Err(PreSerializeError::not_compliant(ComplianceErrorKind::InvalidTag)),
             }
@@ -50432,45 +50481,50 @@ mod exec_impls {
                     (Tail).prepare(v),
                 (ExtensionType::RenegotiationInfo, CertificateEntryExtensionData::Default(v)) =>
                     (Tail).prepare(v),
-                (ExtensionType::Unknown(x), CertificateEntryExtensionData::Default(v)) if x != 0
-                    &&x != 1
-                    &&x != 5
-                    &&x != 10
-                    &&x != 11
-                    &&x != 13
-                    &&x != 14
-                    &&x != 15
-                    &&x != 16
-                    &&x != 17
-                    &&x != 18
-                    &&x != 19
-                    &&x != 20
-                    &&x != 21
-                    &&x != 22
-                    &&x != 23
-                    &&x != 27
-                    &&x != 28
-                    &&x != 34
-                    &&x != 35
-                    &&x != 39
-                    &&x != 41
-                    &&x != 42
-                    &&x != 43
-                    &&x != 44
-                    &&x != 45
-                    &&x != 47
-                    &&x != 48
-                    &&x != 49
-                    &&x != 50
-                    &&x != 51
-                    &&x != 52
-                    &&x != 55
-                    &&x != 56
-                    &&x != 57
-                    &&x != 58
-                    &&x != 64768
-                    &&x != 65037
-                    &&x != 65281 =>
+                (ExtensionType::Unknown(x), CertificateEntryExtensionData::Default(v)) if !(
+                    match x {
+                        0 => true,
+                        1 => true,
+                        5 => true,
+                        10 => true,
+                        11 => true,
+                        13 => true,
+                        14 => true,
+                        15 => true,
+                        16 => true,
+                        17 => true,
+                        18 => true,
+                        19 => true,
+                        20 => true,
+                        21 => true,
+                        22 => true,
+                        23 => true,
+                        27 => true,
+                        28 => true,
+                        34 => true,
+                        35 => true,
+                        39 => true,
+                        41 => true,
+                        42 => true,
+                        43 => true,
+                        44 => true,
+                        45 => true,
+                        47 => true,
+                        48 => true,
+                        49 => true,
+                        50 => true,
+                        51 => true,
+                        52 => true,
+                        55 => true,
+                        56 => true,
+                        57 => true,
+                        58 => true,
+                        64768 => true,
+                        65037 => true,
+                        65281 => true,
+                        _ => false,
+                    }
+                ) =>
                     (Tail).prepare(v),
                 _ => Err(PreSerializeError::not_compliant(ComplianceErrorKind::InvalidTag)),
             }
@@ -50640,45 +50694,50 @@ mod exec_impls {
                     (Tail).prepare(v),
                 (ExtensionType::RenegotiationInfo, NewSessionTicketExtensionData::Default(v)) =>
                     (Tail).prepare(v),
-                (ExtensionType::Unknown(x), NewSessionTicketExtensionData::Default(v)) if x != 0
-                    &&x != 1
-                    &&x != 5
-                    &&x != 10
-                    &&x != 11
-                    &&x != 13
-                    &&x != 14
-                    &&x != 15
-                    &&x != 16
-                    &&x != 17
-                    &&x != 18
-                    &&x != 19
-                    &&x != 20
-                    &&x != 21
-                    &&x != 22
-                    &&x != 23
-                    &&x != 27
-                    &&x != 28
-                    &&x != 34
-                    &&x != 35
-                    &&x != 39
-                    &&x != 41
-                    &&x != 42
-                    &&x != 43
-                    &&x != 44
-                    &&x != 45
-                    &&x != 47
-                    &&x != 48
-                    &&x != 49
-                    &&x != 50
-                    &&x != 51
-                    &&x != 52
-                    &&x != 55
-                    &&x != 56
-                    &&x != 57
-                    &&x != 58
-                    &&x != 64768
-                    &&x != 65037
-                    &&x != 65281 =>
+                (ExtensionType::Unknown(x), NewSessionTicketExtensionData::Default(v)) if !(
+                    match x {
+                        0 => true,
+                        1 => true,
+                        5 => true,
+                        10 => true,
+                        11 => true,
+                        13 => true,
+                        14 => true,
+                        15 => true,
+                        16 => true,
+                        17 => true,
+                        18 => true,
+                        19 => true,
+                        20 => true,
+                        21 => true,
+                        22 => true,
+                        23 => true,
+                        27 => true,
+                        28 => true,
+                        34 => true,
+                        35 => true,
+                        39 => true,
+                        41 => true,
+                        42 => true,
+                        43 => true,
+                        44 => true,
+                        45 => true,
+                        47 => true,
+                        48 => true,
+                        49 => true,
+                        50 => true,
+                        51 => true,
+                        52 => true,
+                        55 => true,
+                        56 => true,
+                        57 => true,
+                        58 => true,
+                        64768 => true,
+                        65037 => true,
+                        65281 => true,
+                        _ => false,
+                    }
+                ) =>
                     (Tail).prepare(v),
                 _ => Err(PreSerializeError::not_compliant(ComplianceErrorKind::InvalidTag)),
             }

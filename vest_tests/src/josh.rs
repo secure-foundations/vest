@@ -389,37 +389,40 @@ impl TstTag {
     pub open spec fn structural_valid(input: TstTagInner) -> bool {
         match input {
             L(x) =>
-                x == 0
-                    || x == 1
-                    || x == 2
-                    || x == 3
-                    || x == 4
-                    || x == 5
-                    || x == 6
-                    || x == 7
-                    || x == 8
-                    || x == 9
-                    || x == 10
-                    || x == 11
-                    || x == 12
-                    || x == 13
-                    || x == 14
-                    || x == 15
-                    || x == 16
-                    || x == 17
-                    || x == 18
-                    || x == 19
-                    || x == 20
-                    || x == 21
-                    || x == 22
-                    || x == 23
-                    || x == 24
-                    || x == 25
-                    || x == 26
-                    || x == 27
-                    || x == 28
-                    || x == 29
-                    || x == 30,
+                match x {
+                    0 => true,
+                    1 => true,
+                    2 => true,
+                    3 => true,
+                    4 => true,
+                    5 => true,
+                    6 => true,
+                    7 => true,
+                    8 => true,
+                    9 => true,
+                    10 => true,
+                    11 => true,
+                    12 => true,
+                    13 => true,
+                    14 => true,
+                    15 => true,
+                    16 => true,
+                    17 => true,
+                    18 => true,
+                    19 => true,
+                    20 => true,
+                    21 => true,
+                    22 => true,
+                    23 => true,
+                    24 => true,
+                    25 => true,
+                    26 => true,
+                    27 => true,
+                    28 => true,
+                    29 => true,
+                    30 => true,
+                    _ => false,
+                },
             R(x) => true,
         }
     }
@@ -2550,37 +2553,42 @@ mod exec_impls {
                 TstTag::C28 => 28,
                 TstTag::C29 => 29,
                 TstTag::C30 => 30,
-                TstTag::Unknown(x) if x != 0
-                    &&x != 1
-                    &&x != 2
-                    &&x != 3
-                    &&x != 4
-                    &&x != 5
-                    &&x != 6
-                    &&x != 7
-                    &&x != 8
-                    &&x != 9
-                    &&x != 10
-                    &&x != 11
-                    &&x != 12
-                    &&x != 13
-                    &&x != 14
-                    &&x != 15
-                    &&x != 16
-                    &&x != 17
-                    &&x != 18
-                    &&x != 19
-                    &&x != 20
-                    &&x != 21
-                    &&x != 22
-                    &&x != 23
-                    &&x != 24
-                    &&x != 25
-                    &&x != 26
-                    &&x != 27
-                    &&x != 28
-                    &&x != 29
-                    &&x != 30 =>
+                TstTag::Unknown(x) if !(
+                    match x {
+                        0 => true,
+                        1 => true,
+                        2 => true,
+                        3 => true,
+                        4 => true,
+                        5 => true,
+                        6 => true,
+                        7 => true,
+                        8 => true,
+                        9 => true,
+                        10 => true,
+                        11 => true,
+                        12 => true,
+                        13 => true,
+                        14 => true,
+                        15 => true,
+                        16 => true,
+                        17 => true,
+                        18 => true,
+                        19 => true,
+                        20 => true,
+                        21 => true,
+                        22 => true,
+                        23 => true,
+                        24 => true,
+                        25 => true,
+                        26 => true,
+                        27 => true,
+                        28 => true,
+                        29 => true,
+                        30 => true,
+                        _ => false,
+                    }
+                ) =>
                     x,
                 _ => return Err(PreSerializeError::not_compliant(ComplianceErrorKind::InvalidTag)),
             };
@@ -3254,37 +3262,42 @@ mod exec_impls {
                 (TstTag::C28, TstMydata::C28(v)) => (Named("mydata", MydataFmt)).prepare(v),
                 (TstTag::C29, TstMydata::C29(v)) => (Named("mydata", MydataFmt)).prepare(v),
                 (TstTag::C30, TstMydata::C30(v)) => (Named("mydata", MydataFmt)).prepare(v),
-                (TstTag::Unknown(x), TstMydata::Default(v)) if x != 0
-                    &&x != 1
-                    &&x != 2
-                    &&x != 3
-                    &&x != 4
-                    &&x != 5
-                    &&x != 6
-                    &&x != 7
-                    &&x != 8
-                    &&x != 9
-                    &&x != 10
-                    &&x != 11
-                    &&x != 12
-                    &&x != 13
-                    &&x != 14
-                    &&x != 15
-                    &&x != 16
-                    &&x != 17
-                    &&x != 18
-                    &&x != 19
-                    &&x != 20
-                    &&x != 21
-                    &&x != 22
-                    &&x != 23
-                    &&x != 24
-                    &&x != 25
-                    &&x != 26
-                    &&x != 27
-                    &&x != 28
-                    &&x != 29
-                    &&x != 30 =>
+                (TstTag::Unknown(x), TstMydata::Default(v)) if !(
+                    match x {
+                        0 => true,
+                        1 => true,
+                        2 => true,
+                        3 => true,
+                        4 => true,
+                        5 => true,
+                        6 => true,
+                        7 => true,
+                        8 => true,
+                        9 => true,
+                        10 => true,
+                        11 => true,
+                        12 => true,
+                        13 => true,
+                        14 => true,
+                        15 => true,
+                        16 => true,
+                        17 => true,
+                        18 => true,
+                        19 => true,
+                        20 => true,
+                        21 => true,
+                        22 => true,
+                        23 => true,
+                        24 => true,
+                        25 => true,
+                        26 => true,
+                        27 => true,
+                        28 => true,
+                        29 => true,
+                        30 => true,
+                        _ => false,
+                    }
+                ) =>
                     (Tail).prepare(v),
                 _ => Err(PreSerializeError::not_compliant(ComplianceErrorKind::InvalidTag)),
             }
