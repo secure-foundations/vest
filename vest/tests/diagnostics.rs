@@ -120,6 +120,68 @@ fn open_enum_needs_a_spare_rust_discriminant() {
 }
 
 #[test]
+fn invalid_codegen_shapes_are_diagnosed_at_source() {
+    let scratch = Scratch::new();
+    for (i, (text, message)) in [
+        ("VEC=Vec<[u8;(3)]>", "name `Vec`"),
+        ("VEC=Vec<[choose{_=>Never(\"\"),};0xE1fDA65]>", "name `Vec`"),
+        ("FN=[u8;02]", "name `FnSpec`"),
+        ("NdN=[u8;8]do={i:do,}", "reserved by Rust or Verus"),
+        ("Euv=bits{@Euv:u8,@euv:u8,}", "EUV_EUV_MASK"),
+        ("d=[Vec<Never(\"\")>;(3)]", "array elements must be framed"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let input = scratch.0.join(format!("bad{i}.vest"));
+        fs::write(&input, text).unwrap();
+        check_cli(&input, Some(message));
+    }
+}
+
+#[test]
+fn compiler_nesting_limits_report_errors() {
+    let scratch = Scratch::new();
+    let input = scratch.0.join("depth.vest");
+    fs::write(
+        &input,
+        format!("a = {}u8{}", "[".repeat(31), ";1]".repeat(31)),
+    )
+    .unwrap();
+    check_cli(&input, None);
+    fs::write(
+        &input,
+        format!("a = {}u8{}", "Option<[".repeat(17), ";1]>".repeat(17)),
+    )
+    .unwrap();
+    check_cli(&input, Some("inline format nesting exceeds"));
+    fs::write(
+        &input,
+        format!("a = {}u8{}", "{ f: ".repeat(10_000), ", }".repeat(10_000)),
+    )
+    .unwrap();
+    check_cli(&input, Some("source nesting exceeds"));
+    fs::write(
+        &input,
+        format!("a = {}u8{}", "[".repeat(10_000), ";1]".repeat(10_000)),
+    )
+    .unwrap();
+    check_cli(&input, Some("source nesting exceeds"));
+    let aliases = (0..100)
+        .map(|i| format!("alias_{i} = alias_{}\n", i + 1))
+        .collect::<String>()
+        + "alias_100 = u8";
+    fs::write(&input, aliases).unwrap();
+    check_cli(&input, Some("inline format nesting exceeds"));
+    let macros = (0..35)
+        .map(|i| format!("macro m{i}!() = m{}!()\n", i + 1))
+        .collect::<String>()
+        + "macro m35!() = u8\na = m0!()";
+    fs::write(&input, macros).unwrap();
+    check_cli(&input, Some("inline format nesting exceeds"));
+}
+
+#[test]
 fn reported_inputs() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let files = fixtures(&root.join("tests/fixtures/reported"));

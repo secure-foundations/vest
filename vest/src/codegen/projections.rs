@@ -36,7 +36,8 @@ impl<'a> Analysis<'a> {
         method: &str,
     ) -> TokenStream {
         let method = format_ident!("{}", method);
-        let original = quote! { Self::spec_inner(#(#args),*).#method(v) };
+        let v = self.fresh_value_binding(&self.info(name).names.fmt, "v");
+        let original = quote! { Self::spec_inner(#(#args),*).#method(#v) };
         if self.recursive_member_for(name).is_some() {
             return original;
         }

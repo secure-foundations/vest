@@ -1653,6 +1653,7 @@ impl<'a> Analysis<'a> {
             RecSpecHelperKind::ByteLen,
             &[quote! { v.deep_view() }],
         );
+        let iff = super::writer::verus_operator("<==>");
         let header = render_ts(quote! {
             fn serialize_gas<Output: OutputBuf, 'i>(&self, gas: usize, v: &#exec_ty, obuf: &mut Output)
                 requires
@@ -1660,7 +1661,7 @@ impl<'a> Analysis<'a> {
                     old(obuf).fits(#byte_len),
                 ensures
                     final(obuf)@ == old(obuf)@ + #serialize_spec,
-                    forall|n| old(obuf).fits(#byte_len + n) <==> final(obuf).fits(n),
+                    forall|n| old(obuf).fits(#byte_len + n) #iff final(obuf).fits(n),
                     old(obuf).same_destination(final(obuf)),
                 decreases gas,
         });

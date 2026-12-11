@@ -212,3 +212,19 @@ impl CodeWriter {
 pub(crate) fn render_ts(ts: TokenStream) -> String {
     ts.to_string()
 }
+
+/// Some Verus operators are split by Rust's quote lexer (e.g. `<= =>`).
+pub(crate) fn verus_operator(operator: &str) -> TokenStream {
+    use proc_macro2::{Punct, Spacing, TokenTree};
+    let mut chars = operator.chars().peekable();
+    let mut tokens = TokenStream::new();
+    while let Some(ch) = chars.next() {
+        let spacing = if chars.peek().is_some() {
+            Spacing::Joint
+        } else {
+            Spacing::Alone
+        };
+        tokens.extend([TokenTree::Punct(Punct::new(ch, spacing))]);
+    }
+    tokens
+}

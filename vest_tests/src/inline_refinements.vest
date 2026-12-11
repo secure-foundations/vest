@@ -1,0 +1,23 @@
+cstring = {
+    data: Vec<u8 | !{0x00}>,
+    null: u8 | 0,
+}
+
+nonzero_bytes = Vec<u8 | !{0x00}>
+positive_pair = [u8 | {1..15}; (2)]
+fixed_blocks = Vec<[u8; (02)]>
+
+kind = enum {
+    A = 24,
+    B = 42,
+    ...
+}
+byte_aligned_bits = bits {
+    tag: kind,
+}
+kind_list = Vec<kind | A>
+
+lowercase_variant = enum { v = 1, ... }
+
+word_kind = enum { A = 257u16, }
+word_aligned_bits = bits { tag: word_kind, }

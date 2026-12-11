@@ -1389,9 +1389,21 @@ pub(crate) fn invalid_token(span: Span, message: impl Into<String>) -> Box<Error
 }
 
 pub fn from_str(source: &str) -> BuildResult<Vec<Definition<'_>>> {
+    crate::limits::check_source(source)?;
     VestCombinator::parse(Rule::grammar, source)?
         .filter(|pair| pair.as_rule() == Rule::definition)
         .map(build_definition)
+        .map(|definition| {
+            let definition = definition?;
+            if let Definition::Combinator { combinator, .. }
+            | Definition::MacroDefn {
+                body: combinator, ..
+            } = &definition
+            {
+                crate::limits::check_shape(combinator)?;
+            }
+            Ok(definition)
+        })
         .collect()
 }
 
@@ -1507,18 +1519,22 @@ fn build_param_defns(pair: pest::iterators::Pair<Rule>) -> BuildResult<Vec<Param
 
 fn build_combinator(pair: pest::iterators::Pair<Rule>) -> BuildResult<Combinator> {
     let span = pair.as_span();
-    let mut inner_rules = pair.into_inner();
-    let inner = build_combinator_inner(inner_rules.next().unwrap())?;
-    let and_then = inner_rules
-        .next()
-        .map(build_combinator)
-        .transpose()?
-        .map(Box::new);
-    Ok(Combinator {
-        inner,
-        and_then,
-        span,
-    })
+    let terms: Vec<_> = pair.into_inner().collect();
+    if terms.len() > crate::limits::INLINE_DEPTH {
+        return Err(crate::limits::inline_error(span));
+    }
+    let mut chain = None;
+    for term in terms.into_iter().rev() {
+        let term_span = Span::new(span.get_input(), term.as_span().start(), span.end()).unwrap();
+        chain = Some(Box::new(Combinator {
+            inner: build_combinator_inner(term)?,
+            and_then: chain,
+            span: term_span,
+        }));
+    }
+    let mut chain = *chain.expect("the grammar requires a combinator");
+    chain.span = span;
+    Ok(chain)
 }
 
 fn build_combinator_inner(pair: pest::iterators::Pair<Rule>) -> BuildResult<CombinatorInner> {
@@ -1760,9 +1776,9 @@ fn build_bit_field_combinator(
 
 fn build_int_constraint(pair: pest::iterators::Pair<Rule>) -> BuildResult<IntConstraint> {
     let mut inner_rules = pair.into_inner();
-    let rule = inner_rules.next().unwrap();
+    let (rule, negated) = constraint_operand(&mut inner_rules);
     let span = rule.as_span();
-    Ok(match rule.as_rule() {
+    let constraint = match rule.as_rule() {
         Rule::constraint_elem => IntConstraint::Single {
             elem: build_constraint_elem(rule)?,
             span,
@@ -1774,9 +1790,26 @@ fn build_int_constraint(pair: pest::iterators::Pair<Rule>) -> BuildResult<IntCon
                 .collect::<BuildResult<_>>()?;
             IntConstraint::Set(elems)
         }
-        Rule::int_constraint => IntConstraint::Neg(Box::new(build_int_constraint(rule)?)),
         _ => unreachable!(),
+    };
+    Ok(if negated {
+        IntConstraint::Neg(Box::new(constraint))
+    } else {
+        constraint
     })
+}
+
+fn constraint_operand<'i>(
+    rules: &mut pest::iterators::Pairs<'i, Rule>,
+) -> (pest::iterators::Pair<'i, Rule>, bool) {
+    let mut negated = false;
+    loop {
+        let rule = rules.next().expect("the grammar requires a predicate");
+        if rule.as_rule() != Rule::negation {
+            return (rule, negated);
+        }
+        negated = !negated;
+    }
 }
 
 fn build_constraint_elem(pair: pest::iterators::Pair<Rule>) -> BuildResult<ConstraintElem> {
@@ -1844,6 +1877,9 @@ fn build_length_expr(pair: pest::iterators::Pair<Rule>) -> BuildResult<LengthExp
     let span = pair.as_span();
     Ok(match pair.as_rule() {
         Rule::length_expr => {
+            if pair.clone().into_inner().count() > 2 * crate::limits::INLINE_DEPTH + 1 {
+                return Err(crate::limits::inline_error(span));
+            }
             let mut inner_rules = pair.into_inner();
             let first_term = build_length_expr(inner_rules.next().unwrap())?;
 
@@ -1871,6 +1907,9 @@ fn build_length_expr(pair: pest::iterators::Pair<Rule>) -> BuildResult<LengthExp
             result
         }
         Rule::length_term => {
+            if pair.clone().into_inner().count() > 2 * crate::limits::INLINE_DEPTH + 1 {
+                return Err(crate::limits::inline_error(span));
+            }
             let mut inner_rules = pair.into_inner();
             let first_atom = build_length_expr(inner_rules.next().unwrap())?;
 
@@ -2162,19 +2201,12 @@ fn build_enum_constraint(pair: pest::iterators::Pair<'_, Rule>) -> EnumConstrain
         }
         Rule::enum_constraint => {
             let mut inner = pair.into_inner();
-            let first = inner.next().unwrap();
-            match first.as_rule() {
-                Rule::enum_constraint_elem | Rule::enum_constraint_set => {
-                    build_enum_constraint(first)
-                }
-                Rule::enum_constraint => {
-                    EnumConstraint::Neg(Box::new(build_enum_constraint(first)))
-                }
-                Rule::variant_id => {
-                    let ident = build_id(first);
-                    EnumConstraint::Single { elem: ident, span }
-                }
-                _ => unreachable!(),
+            let (operand, negated) = constraint_operand(&mut inner);
+            let constraint = build_enum_constraint(operand);
+            if negated {
+                EnumConstraint::Neg(Box::new(constraint))
+            } else {
+                constraint
             }
         }
         _ => unreachable!(),
