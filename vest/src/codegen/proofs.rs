@@ -224,6 +224,7 @@ impl<'a> Analysis<'a> {
             return TokenStream::new();
         };
         let format = format_ident!("{}", self.info(name).names.fmt);
+        let v = self.fresh_value_binding(&format.to_string(), "v");
         let spec = format_ident!("{}", self.info(name).names.spec);
         let exec = format_ident!("{}", self.info(name).names.exec);
         let generics = self.wrapper_generics(params);
@@ -247,7 +248,7 @@ impl<'a> Analysis<'a> {
                         let variant = format_ident!("{}", variant);
                         quote! { #spec::#variant(_) => {}, }
                     });
-                quote! { match v { #(#arms)* } }
+                quote! { match #v { #(#arms)* } }
             }
             _ => TokenStream::new(),
         };
@@ -255,7 +256,7 @@ impl<'a> Analysis<'a> {
             impl #generics StaticByteLen for #format #generics {
                 open spec fn static_byte_len() -> nat { #size as nat }
 
-                proof fn lemma_static_len_matches_byte_len(&self, v: Self::T) {
+                proof fn lemma_static_len_matches_byte_len(&self, #v: Self::T) {
                     reveal(<#format as SpecByteLen>::byte_len);
                     #conversion
                     #cases
@@ -385,6 +386,7 @@ impl<'a> Analysis<'a> {
         inner_expr: &TokenStream,
         opaque: bool,
     ) -> TokenStream {
+        let v = self.fresh_value_binding(&fmt_ident.to_string(), "v");
         let reveal_projection = self.model_projection_reveal(fmt_ident);
         let reveal_ty = quote! { #fmt_ident #type_generics };
         let reveal_serialize_dps = if opaque {
@@ -399,20 +401,20 @@ impl<'a> Analysis<'a> {
         };
         quote! {
             impl #impl_generics NonTailFmt for #fmt_ident #type_generics {
-                proof fn lemma_serialize_dps_prepend(&self, v: Self::SValue, obuf: Seq<u8>) {
+                proof fn lemma_serialize_dps_prepend(&self, #v: Self::SValue, obuf: Seq<u8>) {
                     #reveal_serialize_dps
                     let fmt = #inner_expr;
                     assert(fmt.serialize_dps_inv());
-                    fmt.lemma_serialize_dps_prepend(v, obuf);
+                    fmt.lemma_serialize_dps_prepend(#v, obuf);
                 }
 
-                proof fn lemma_serialize_dps_len(&self, v: Self::SValue, obuf: Seq<u8>) {
+                proof fn lemma_serialize_dps_len(&self, #v: Self::SValue, obuf: Seq<u8>) {
                     #reveal_projection
                     #reveal_serialize_dps
                     #reveal_byte_len
                     let fmt = #inner_expr;
                     assert(fmt.serialize_dps_inv());
-                    fmt.lemma_serialize_dps_len(v, obuf);
+                    fmt.lemma_serialize_dps_len(#v, obuf);
                 }
             }
         }
@@ -426,6 +428,7 @@ impl<'a> Analysis<'a> {
         inner_expr: &TokenStream,
         opaque: bool,
     ) -> TokenStream {
+        let v = self.fresh_value_binding(&fmt_ident.to_string(), "v");
         let reveal_projection = self.model_projection_reveal(fmt_ident);
         let reveal_ty = quote! { #fmt_ident #type_generics };
         let reveal_serialize = if opaque {
@@ -440,13 +443,13 @@ impl<'a> Analysis<'a> {
         };
         quote! {
             impl #impl_generics GoodSerializer for #fmt_ident #type_generics {
-                proof fn lemma_serialize_len(&self, v: Self::SVal) {
+                proof fn lemma_serialize_len(&self, #v: Self::SVal) {
                     #reveal_projection
                     #reveal_serialize
                     #reveal_byte_len
                     let fmt = #inner_expr;
                     assert(fmt.serialize_inv());
-                    fmt.lemma_serialize_len(v);
+                    fmt.lemma_serialize_len(#v);
                 }
             }
         }
@@ -461,6 +464,7 @@ impl<'a> Analysis<'a> {
         opaque: bool,
         mapper_certificate: &TokenStream,
     ) -> TokenStream {
+        let v = self.fresh_value_binding(&fmt_ident.to_string(), "v");
         let reveal_projection = self.model_projection_reveal(fmt_ident);
         let reveal_ty = quote! { #fmt_ident #type_generics };
         let reveal_spec_parse = if opaque {
@@ -485,7 +489,7 @@ impl<'a> Analysis<'a> {
         };
         quote! {
             impl #impl_generics SPRoundTripDps for #fmt_ident #type_generics {
-                proof fn theorem_serialize_dps_parse_roundtrip(&self, v: Self::T, obuf: Seq<u8>) {
+                proof fn theorem_serialize_dps_parse_roundtrip(&self, #v: Self::T, obuf: Seq<u8>) {
                     #reveal_projection
                     #reveal_spec_parse
                     #reveal_serialize_dps
@@ -494,7 +498,7 @@ impl<'a> Analysis<'a> {
                     let fmt = #inner_expr;
                     #mapper_certificate
                     assert(fmt.unambiguous());
-                    fmt.theorem_serialize_dps_parse_roundtrip(v, obuf);
+                    fmt.theorem_serialize_dps_parse_roundtrip(#v, obuf);
                 }
             }
         }
@@ -536,6 +540,7 @@ impl<'a> Analysis<'a> {
         inner_expr: &TokenStream,
         opaque: bool,
     ) -> TokenStream {
+        let v = self.fresh_value_binding(&fmt_ident.to_string(), "v");
         let reveal_ty = quote! { #fmt_ident #type_generics };
         let reveal_serialize_dps = if opaque {
             quote! { reveal(<#reveal_ty as SpecSerializerDps>::spec_serialize_dps); }
@@ -549,12 +554,12 @@ impl<'a> Analysis<'a> {
         };
         quote! {
             impl #impl_generics EquivSerializersGeneral for #fmt_ident #type_generics {
-                proof fn lemma_serialize_equiv(&self, v: Self::SVal, obuf: Seq<u8>) {
+                proof fn lemma_serialize_equiv(&self, #v: Self::SVal, obuf: Seq<u8>) {
                     #reveal_serialize_dps
                     #reveal_serialize
                     let fmt = #inner_expr;
                     assert(fmt.equiv_general_inv());
-                    fmt.lemma_serialize_equiv(v, obuf);
+                    fmt.lemma_serialize_equiv(#v, obuf);
                 }
             }
         }
@@ -568,6 +573,7 @@ impl<'a> Analysis<'a> {
         inner_expr: &TokenStream,
         opaque: bool,
     ) -> TokenStream {
+        let v = self.fresh_value_binding(&fmt_ident.to_string(), "v");
         let reveal_ty = quote! { #fmt_ident #type_generics };
         let reveal_serialize_dps = if opaque {
             quote! { reveal(<#reveal_ty as SpecSerializerDps>::spec_serialize_dps); }
@@ -581,12 +587,12 @@ impl<'a> Analysis<'a> {
         };
         quote! {
             impl #impl_generics EquivSerializers for #fmt_ident #type_generics {
-                proof fn lemma_serialize_equiv_on_empty(&self, v: Self::SVal) {
+                proof fn lemma_serialize_equiv_on_empty(&self, #v: Self::SVal) {
                     #reveal_serialize_dps
                     #reveal_serialize
                     let fmt = #inner_expr;
                     assert(fmt.equiv_inv());
-                    fmt.lemma_serialize_equiv_on_empty(v);
+                    fmt.lemma_serialize_equiv_on_empty(#v);
                 }
             }
         }
