@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e2678776.js";
+            window.path_to_searchindex_js = "searchindex-99259a76.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-ec169036.js"></script>
@@ -805,6 +805,11 @@ The <a href="#construct-to-rust-mapping">construct-to-Rust table</a> provides a 
 <li>The DSL does not have a module/namespace system (so you cannot “import” a format from another <code>.vest</code> file).</li>
 <li>The DSL does not support declaring “trusted”/“external” formats that are implemented in Rust/Verus and used in the DSL.</li>
 </ul>
+<p>The compiler limits source delimiter nesting and recursive compiler analysis to
+64 levels, and inline format composition to 32 levels. If a format exceeds a
+limit, split the inline expression into named formats. These limits do not
+count the variants in a flat enum or change the recursion limit of a generated
+codec.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="file-structure-and-lexical-rules"><a class="header" href="#file-structure-and-lexical-rules">File structure and lexical rules</a></h1>
 <p>A <code>.vest</code> file is a sequence of top-level definitions in any order: format

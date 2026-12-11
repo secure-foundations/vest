@@ -41,3 +41,9 @@ The [construct-to-Rust table](mapping.md) provides a quick reference for the DSL
 - The DSL does not support expressing _backward dependencies_ (e.g., a field that depends on a later field like footers).
 - The DSL does not have a module/namespace system (so you cannot "import" a format from another `.vest` file).
 - The DSL does not support declaring "trusted"/"external" formats that are implemented in Rust/Verus and used in the DSL.
+
+The compiler limits source delimiter nesting and recursive compiler analysis to
+64 levels, and inline format composition to 32 levels. If a format exceeds a
+limit, split the inline expression into named formats. These limits do not
+count the variants in a flat enum or change the recursion limit of a generated
+codec.

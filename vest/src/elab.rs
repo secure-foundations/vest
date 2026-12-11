@@ -120,6 +120,7 @@ impl<'i> MacroExpander<'i> {
             *end = comb.and_then.take();
             comb.inner = expanded.inner;
             comb.and_then = expanded.and_then;
+            crate::limits::check_shape(comb)?;
         } else {
             visit_children(&mut comb.inner, |child| self.expand(child))?;
         }
@@ -170,12 +171,16 @@ impl<'i> MacroExpander<'i> {
                 format!("recursive expansion of macro `{name}!`"),
             ));
         }
+        if self.active.len() >= crate::limits::INLINE_DEPTH {
+            return Err(crate::limits::inline_error(*span));
+        }
         let replacements = params
             .iter()
             .zip(args.iter())
             .map(|(p, a)| (p.as_str(), a))
             .collect();
         substitute(&mut body, &replacements)?;
+        crate::limits::check_shape(&body)?;
         self.active.push(name.clone());
         let result = self.expand(&mut body);
         self.active.pop();
