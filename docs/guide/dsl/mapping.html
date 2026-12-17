@@ -36,7 +36,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-e2678776.js";
+            window.path_to_searchindex_js = "../searchindex-a99bb173.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-ec169036.js"></script>
@@ -192,6 +192,7 @@ that carries the parser, serializer, and proofs. See
 <tbody>
 <tr><td><code>name = u8</code> (or <code>u16</code>, <code>u24</code>, <code>u32</code>, <code>u64</code>)</td><td><code>type Name = u8</code></td></tr>
 <tr><td><code>name = btc_varint</code></td><td><code>type Name = u64</code></td></tr>
+<tr><td><code>name = varint_u16be_lsf</code></td><td><code>type Name = u64</code></td></tr>
 <tr><td><code>name = u16 | {1..0xffff}</code></td><td><code>type Name = u16</code></td></tr>
 <tr><td><code>name = enum { A = 1, B = 2, }</code></td><td><code>enum Name { A = 1, B = 2 }</code></td></tr>
 <tr><td><code>name = enum { A = 1, B = 2, ... }</code></td><td><code>enum Name { A = 1, B = 2, Unknown(u8) }</code></td></tr>

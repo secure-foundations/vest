@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e2678776.js";
+            window.path_to_searchindex_js = "searchindex-a99bb173.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-ec169036.js"></script>
@@ -815,7 +815,7 @@ definitions, constant definitions, macro definitions, and at most one byte-order
 <p>These words are reserved and cannot be used as identifiers:</p>
 <pre><code class="language-text">macro   const   enum   choose   wrap
 Option  Vec     Tail   Nothing  Never
-btc_varint      uleb128
+btc_varint      uleb128         varint_u16be_lsf
 </code></pre>
 <p>Integer type names are also reserved: any <code>u</code> or <code>i</code> followed by digits, so
 <code>u8</code>, <code>u16</code>, <code>u3</code>, <code>i32</code> and so on are unavailable as names.</p>
@@ -946,6 +946,39 @@ transaction_prefix = {
 Only the <em>shortest</em> encoding of a value is accepted — a value padded into a
 wider form is rejected, which is what keeps the format non-malleable.</p>
 <p><strong>Preparation and serialization.</strong> Preparation reports the width of the shortest encoding for that value. Serialization writes exactly that form.</p>
+<p><code>varint_u16be_lsf</code> is an unsigned integer built from 16-bit groups and maps to <code>u64</code> in Rust.
+Each group is a big-endian <code>u16</code>: bit 15 is set when another group follows, and bits 14..0
+carry the next 15 bits of the value, least-significant group first. Values up to 32767 are
+byte-identical to a big-endian <code>u16</code>. The groups
+are always big-endian, whatever the file’s byte order.</p>
+<pre><code class="language-vest">record = {
+    @len: varint_u16be_lsf, // 2, 4, 6, 8, or 10 bytes
+    data: [u8; @len],
+}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>value</th><th>bytes</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td><code>00 00</code></td></tr>
+<tr><td>32767</td><td><code>7f ff</code></td></tr>
+<tr><td>32768</td><td><code>80 00 00 01</code></td></tr>
+<tr><td>65535</td><td><code>ff ff 00 01</code></td></tr>
+<tr><td>2147483647</td><td><code>ff ff ff ff 00 01</code></td></tr>
+<tr><td>18446744073709551615</td><td><code>ff ff ff ff ff ff ff ff 00 0f</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Parsing.</strong> Reads groups until one has bit 15 clear, and interprets the payloads as a <code>u64</code>.
+At most five groups are accepted, and the fifth may set only bits 3..0, since its other
+bits would fall beyond the 64th bit of the value. A sixth group or a forbidden fifth-group
+bit is an overflow error. Only the <em>shortest</em> encoding is accepted: a final group with a zero
+payload is rejected unless it is the only group, so the format is non-malleable.</p>
+<p><strong>Preparation and serialization.</strong> Preparation reports the width of the shortest encoding
+(two bytes per group). It never fails, because every <code>u64</code> fits in five groups.
+Serialization writes exactly that form.</p>
 <p>The <code>vest_lib</code> backend also supports other variable-length integers such as <code>uleb128</code>, <code>base128</code> (VLQ), and <code>base256</code>. We plan to expose them in the DSL soon.</p>
 <h2 id="bytes-and-arrays"><a class="header" href="#bytes-and-arrays">Bytes and arrays</a></h2>
 <p><code>[u8; length]</code> is a run of raw bytes of a known length, mapping to a Rust byte slice (<code>&amp;[u8]</code>) to avoid unnecessary copying.</p>
@@ -1510,6 +1543,7 @@ that carries the parser, serializer, and proofs. See
 <tbody>
 <tr><td><code>name = u8</code> (or <code>u16</code>, <code>u24</code>, <code>u32</code>, <code>u64</code>)</td><td><code>type Name = u8</code></td></tr>
 <tr><td><code>name = btc_varint</code></td><td><code>type Name = u64</code></td></tr>
+<tr><td><code>name = varint_u16be_lsf</code></td><td><code>type Name = u64</code></td></tr>
 <tr><td><code>name = u16 | {1..0xffff}</code></td><td><code>type Name = u16</code></td></tr>
 <tr><td><code>name = enum { A = 1, B = 2, }</code></td><td><code>enum Name { A = 1, B = 2 }</code></td></tr>
 <tr><td><code>name = enum { A = 1, B = 2, ... }</code></td><td><code>enum Name { A = 1, B = 2, Unknown(u8) }</code></td></tr>
