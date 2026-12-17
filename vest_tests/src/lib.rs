@@ -29,6 +29,7 @@ pub mod stress_dynamic_depth;
 pub mod stress_width;
 pub mod tls;
 pub mod tlv;
+pub mod varnum;
 
 #[cfg(test)]
 mod compiler_runtime_regressions {
@@ -440,5 +441,100 @@ mod label_names {
         let mut out = vec![0; UsesCountedFmt.prepare(&v).unwrap()];
         UsesCountedFmt.serialize(&v, out.as_mut_slice());
         assert_eq!(out, bytes);
+    }
+}
+
+#[cfg(test)]
+mod varnum_runtime {
+    use super::varnum::{
+        Blob, BlobFmt, Point, PointFmt, Points, PointsFmt, Versioned, VersionedBody, VersionedFmt,
+    };
+    use vest_lib::prelude::*;
+
+    #[test]
+    fn point_roundtrips_and_matches_u16_be_for_small_values() {
+        // 0x1234 fits in one group, so it is byte-identical to a big-endian u16.
+        let wire = [0x12, 0x34, 0xff, 0xff, 0x00, 0x01];
+        let (n, point) = PointFmt.parse(&&wire[..]).unwrap();
+        assert_eq!(n, wire.len());
+        assert_eq!(
+            point,
+            Point {
+                x: 0x1234,
+                y: 65535
+            }
+        );
+
+        let len = PointFmt.prepare(&point).unwrap();
+        assert_eq!(len, wire.len());
+        let mut out = vec![0; len];
+        PointFmt.serialize(&point, &mut out);
+        assert_eq!(out, wire);
+    }
+
+    #[test]
+    fn varint_length_prefix_drives_byte_array() {
+        let mut wire = vec![0x80, 0x00, 0x00, 0x01];
+        wire.extend(std::iter::repeat(0xab).take(32768));
+        let (n, blob) = BlobFmt.parse(&&wire[..]).unwrap();
+        assert_eq!(n, wire.len());
+        assert_eq!(blob.len, 32768);
+        assert_eq!(blob.data, &wire[4..]);
+
+        let len = BlobFmt.prepare(&blob).unwrap();
+        let mut out = vec![0; len];
+        BlobFmt.serialize(&blob, &mut out);
+        assert_eq!(out, wire);
+
+        let short = Blob {
+            len: 3,
+            data: &[1, 2],
+        };
+        assert!(BlobFmt.prepare(&short).is_err());
+    }
+
+    #[test]
+    fn varint_count_is_refined_and_drives_repetition() {
+        let wire = [
+            0x00, 0x02, 0x00, 0x01, 0x00, 0x02, 0x80, 0x00, 0x00, 0x01, 0x00, 0x00,
+        ];
+        let (n, points) = PointsFmt.parse(&&wire[..]).unwrap();
+        assert_eq!(n, wire.len());
+        assert_eq!(
+            points,
+            Points {
+                count: 2,
+                items: vec![Point { x: 1, y: 2 }, Point { x: 32768, y: 0 }],
+            }
+        );
+
+        // A count of 17 violates the `0..16` refinement.
+        assert!(PointsFmt.parse(&&[0x00, 0x11][..]).is_err());
+        assert!(PointsFmt.parse(&&[0x80, 0x00, 0x00, 0x00][..]).is_err());
+    }
+
+    #[test]
+    fn varint_const_and_choice_tag() {
+        // magic = 40000, version = 32768 (two groups), body is a u16. The varint groups are
+        // always big-endian; the plain `u16` body follows the schema's (default little)
+        // endianness.
+        let wire = [0x9c, 0x40, 0x00, 0x01, 0x80, 0x00, 0x00, 0x01, 0xef, 0xbe];
+        let (n, v) = VersionedFmt.parse(&&wire[..]).unwrap();
+        assert_eq!(n, wire.len());
+        assert_eq!(
+            v,
+            Versioned {
+                magic: 40000,
+                version: 32768,
+                body: VersionedBody::Variant2(0xbeef),
+            }
+        );
+        let mut out = vec![0; VersionedFmt.prepare(&v).unwrap()];
+        VersionedFmt.serialize(&v, &mut out);
+        assert_eq!(out, wire);
+
+        assert!(VersionedFmt
+            .parse(&&[0x9c, 0x41, 0x00, 0x01, 0x00, 0x01, 0x07][..])
+            .is_err());
     }
 }

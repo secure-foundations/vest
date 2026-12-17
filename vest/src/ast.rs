@@ -269,6 +269,7 @@ pub enum IntCombinator {
     Unsigned(u8),
     BtcVarint,
     ULEB128,
+    VarintU16BeLsf,
 }
 
 impl IntCombinator {
@@ -276,7 +277,7 @@ impl IntCombinator {
     pub fn logical_width(&self) -> u8 {
         match self {
             IntCombinator::Unsigned(n) | IntCombinator::Signed(n) => *n,
-            IntCombinator::BtcVarint | IntCombinator::ULEB128 => 64,
+            IntCombinator::BtcVarint | IntCombinator::ULEB128 | IntCombinator::VarintU16BeLsf => 64,
         }
     }
 
@@ -1075,6 +1076,7 @@ impl Display for IntCombinator {
             IntCombinator::Unsigned(n) => write!(f, "u{}", n),
             IntCombinator::BtcVarint => write!(f, "VarInt"),
             IntCombinator::ULEB128 => write!(f, "u64"),
+            IntCombinator::VarintU16BeLsf => write!(f, "varint_u16be_lsf"),
         }
     }
 }
@@ -1706,6 +1708,7 @@ fn build_int_combinator(pair: pest::iterators::Pair<Rule>) -> BuildResult<IntCom
         Rule::signed => IntCombinator::Signed(width()?),
         Rule::btc_varint => IntCombinator::BtcVarint,
         Rule::uleb128 => IntCombinator::ULEB128,
+        Rule::varint_u16be_lsf => IntCombinator::VarintU16BeLsf,
         _ => unreachable!(),
     })
 }

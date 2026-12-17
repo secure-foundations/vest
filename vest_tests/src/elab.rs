@@ -12,6 +12,7 @@ use vest_lib::core::exec::{bytes_eq, ComplianceErrorKind};
 #[cfg(verus_keep_ghost)]
 use vest_lib::core::exec::parser::parse_matches_spec;
 use vest_lib::primitives::btcvarint::VarInt;
+use vest_lib::primitives::varint_u16be_lsf::VarintU16BeLsf;
 verus! {
 // ============================================================
 // Data Types

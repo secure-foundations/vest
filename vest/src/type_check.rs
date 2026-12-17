@@ -386,7 +386,7 @@ fn int_combinator_static_size(combinator: &IntCombinator) -> Option<usize> {
         IntCombinator::Unsigned(24) | IntCombinator::Signed(24) => Some(3),
         IntCombinator::Unsigned(32) | IntCombinator::Signed(32) => Some(4),
         IntCombinator::Unsigned(64) | IntCombinator::Signed(64) => Some(8),
-        IntCombinator::BtcVarint | IntCombinator::ULEB128 => None,
+        IntCombinator::BtcVarint | IntCombinator::ULEB128 | IntCombinator::VarintU16BeLsf => None,
         _ => None,
     }
 }
@@ -1112,6 +1112,15 @@ fn check_const_int_combinator(
                 return Err(VestError::TypeError);
             }
         }
+        IntCombinator::VarintU16BeLsf => {
+            if *value < 0 || *value > u64::MAX.into() {
+                report_const_int_error!(format!(
+                    "Value {} is out of range for varint_u16be_lsf (expected 0 to 18446744073709551615)",
+                    value
+                ));
+                return Err(VestError::TypeError);
+            }
+        }
     }
     Ok(())
 }
@@ -1143,7 +1152,9 @@ fn check_int_combinator_supported(
              compile; `btc_varint` is a supported variable-length integer"
                 .to_string(),
         ),
-        IntCombinator::Unsigned(8 | 16 | 24 | 32 | 64) | IntCombinator::BtcVarint => return Ok(()),
+        IntCombinator::Unsigned(8 | 16 | 24 | 32 | 64)
+        | IntCombinator::BtcVarint
+        | IntCombinator::VarintU16BeLsf => return Ok(()),
         IntCombinator::Unsigned(bits) => (
             format!("`u{}` is not a supported integer format", bits),
             "ordinary integer formats must be u8, u16, u24, u32, or u64; other widths are \
@@ -1864,7 +1875,10 @@ fn check_combinator_is_unsigned_int(
     match combinator {
         CombinatorInner::ConstraintInt(ConstraintIntCombinator {
             combinator:
-                IntCombinator::Unsigned(_) | IntCombinator::BtcVarint | IntCombinator::ULEB128,
+                IntCombinator::Unsigned(_)
+                | IntCombinator::BtcVarint
+                | IntCombinator::ULEB128
+                | IntCombinator::VarintU16BeLsf,
             ..
         }) => Ok(()),
         _ => {
@@ -2439,7 +2453,8 @@ fn check_choice_combinator<'ast>(
                     combinator:
                         int_combinator @ (IntCombinator::Unsigned(_)
                         | IntCombinator::BtcVarint
-                        | IntCombinator::ULEB128),
+                        | IntCombinator::ULEB128
+                        | IntCombinator::VarintU16BeLsf),
                     ..
                 }) = combinator
                 {
