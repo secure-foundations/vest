@@ -1,0 +1,29 @@
+// `varint_u16be_lsf`: an unsigned `u64` encoded as big-endian 16-bit groups, least-significant
+// group first. Bit 15 of each group is the continuation flag; bits 14..0 are the payload.
+
+varnum = varint_u16be_lsf
+
+point = {
+  x: varint_u16be_lsf,
+  y: varnum,
+}
+
+blob = {
+  @len: varint_u16be_lsf,
+  data: [u8; @len],
+}
+
+points = {
+  @count: varint_u16be_lsf | { 0..16 },
+  items: [point; @count],
+}
+
+versioned = {
+  const magic: varint_u16be_lsf = 40000,
+  @version: varint_u16be_lsf,
+  body: choose(@version) {
+    1 => u8,
+    32768 => u16,
+    _ => [u8; 2],
+  },
+}

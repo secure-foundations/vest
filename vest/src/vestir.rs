@@ -202,6 +202,7 @@ pub enum IntCombinator {
     Unsigned(u8),
     BtcVarint,
     ULEB128,
+    VarintU16BeLsf,
 }
 
 impl IntCombinator {
@@ -209,7 +210,7 @@ impl IntCombinator {
     pub fn logical_width(&self) -> u8 {
         match self {
             IntCombinator::Unsigned(n) | IntCombinator::Signed(n) => *n,
-            IntCombinator::BtcVarint | IntCombinator::ULEB128 => 64,
+            IntCombinator::BtcVarint | IntCombinator::ULEB128 | IntCombinator::VarintU16BeLsf => 64,
         }
     }
 
@@ -598,6 +599,7 @@ impl Display for IntCombinator {
             IntCombinator::Unsigned(n) => write!(f, "u{}", n),
             IntCombinator::BtcVarint => write!(f, "VarInt"),
             IntCombinator::ULEB128 => write!(f, "u64"),
+            IntCombinator::VarintU16BeLsf => write!(f, "varint_u16be_lsf"),
         }
     }
 }
@@ -1616,7 +1618,8 @@ pub mod lowering {
                 ir::IntCombinator::Unsigned(24) | ir::IntCombinator::Unsigned(32) => 2,
                 ir::IntCombinator::Unsigned(64)
                 | ir::IntCombinator::BtcVarint
-                | ir::IntCombinator::ULEB128 => 3,
+                | ir::IntCombinator::ULEB128
+                | ir::IntCombinator::VarintU16BeLsf => 3,
                 other => panic!("invalid length-carrier type {:?}", other),
             }
         }
@@ -1634,9 +1637,9 @@ pub mod lowering {
                         combinator
                     ),
                 },
-                ast::IntCombinator::BtcVarint | ast::IntCombinator::ULEB128 => {
-                    ir::IntCombinator::Unsigned(64)
-                }
+                ast::IntCombinator::BtcVarint
+                | ast::IntCombinator::ULEB128
+                | ast::IntCombinator::VarintU16BeLsf => ir::IntCombinator::Unsigned(64),
                 other => panic!("invalid integer type for length expression: {:?}", other),
             }
         }
@@ -1663,6 +1666,7 @@ pub mod lowering {
                 ast::IntCombinator::Unsigned(n) => ir::IntCombinator::Unsigned(*n),
                 ast::IntCombinator::BtcVarint => ir::IntCombinator::BtcVarint,
                 ast::IntCombinator::ULEB128 => ir::IntCombinator::ULEB128,
+                ast::IntCombinator::VarintU16BeLsf => ir::IntCombinator::VarintU16BeLsf,
             }
         }
 

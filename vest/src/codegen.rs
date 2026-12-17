@@ -327,9 +327,17 @@ impl<'a> Analysis<'a> {
 /// a conflict when the generator actually uses the imported name.
 pub(crate) fn required_imported_types(has_bitfields: bool) -> impl Iterator<Item = &'static str> {
     // See `prelude` below. Sum is the qualifier of the L and R imports.
-    ["L", "R", "Sum", "Never", "ComplianceErrorKind", "VarInt"]
-        .into_iter()
-        .chain(has_bitfields.then_some("Bits"))
+    [
+        "L",
+        "R",
+        "Sum",
+        "Never",
+        "ComplianceErrorKind",
+        "VarInt",
+        "VarintU16BeLsf",
+    ]
+    .into_iter()
+    .chain(has_bitfields.then_some("Bits"))
 }
 
 /// Imported tuple/unit constructors cannot be rebound by a generated pattern.
@@ -386,6 +394,7 @@ pub(crate) const IMPORTED_PATTERN_NAMES: &[&str] = &[
     "U64Be",
     "U64Le",
     "VarInt",
+    "VarintU16BeLsf",
     "Varied",
     "Void",
 ];
@@ -403,5 +412,6 @@ pub(crate) fn prelude() -> String {
         #[cfg(verus_keep_ghost)]
         use vest_lib::core::exec::parser::parse_matches_spec;
         use vest_lib::primitives::btcvarint::VarInt;
+        use vest_lib::primitives::varint_u16be_lsf::VarintU16BeLsf;
     })
 }

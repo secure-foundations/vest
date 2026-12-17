@@ -36,7 +36,7 @@ combinator_inner = {
 
 /// an integer combinator with an optional set of constraints
 constraint_int_combinator =  { int_combinator ~ ("|" ~ int_constraint)? }
-int_combinator            = ${ ((unsigned | signed) ~ int_width) | btc_varint | uleb128 }
+int_combinator            = ${ ((unsigned | signed) ~ int_width) | btc_varint | uleb128 | varint_u16be_lsf }
 int_width                 = @{ ASCII_DIGIT+ }
 int_constraint            =  { constraint_elem | constraint_elem_set | "!" ~ int_constraint }
 constraint_elem_set       =  { "{" ~ constraint_elem ~ ("," ~ constraint_elem)* ~ "}" }
@@ -105,7 +105,7 @@ length_atom = {
 
 /// static size expression: |type_name| returns byte size of a format
 size_expr   =  { "|" ~ size_target ~ "|" }
-size_target = @{ identifier | ((unsigned | signed) ~ int_width) | btc_varint | uleb128 }
+size_target = @{ identifier | ((unsigned | signed) ~ int_width) | btc_varint | uleb128 | varint_u16be_lsf }
 
 add_op = { "+" }
 sub_op = { "-" }
@@ -171,6 +171,7 @@ reserved_word  = _{
   | "Never"
   | btc_varint
   | uleb128
+  | varint_u16be_lsf
   | ((unsigned | signed) ~ int_width)
 }
 identifier     =  { !(reserved_word ~ !ident_continue) ~ ident_start ~ ident_continue* }
@@ -190,6 +191,7 @@ signed     =  { "i" }
 unsigned   =  { "u" }
 btc_varint =  { "btc_varint" }
 uleb128    =  { "uleb128" }
+varint_u16be_lsf = { "varint_u16be_lsf" }
 option     = _{ "Option" }
 vec        =  { "Vec" }
 tail       =  { "Tail" }
