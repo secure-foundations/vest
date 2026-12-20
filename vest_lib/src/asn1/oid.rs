@@ -5,8 +5,9 @@
 //! the same minimal base-128 form as every later arc; it is not restricted to one
 //! octet.
 use crate::combinators::{
-    mapped::spec::{LosslessMapper, LossyMapper, SpecMapper}, Mapped, Pair, RepeatTillEnd,
+    mapped::spec::{LosslessMapper, LossyMapper, SpecMapper}, Mapped, Pair, RepeatTillEnd, Star,
 };
+use crate::core::exec::input::InputBuf;
 use crate::core::exec::output::OutputBuf;
 use crate::core::exec::{
     parser::{PResult, Parser},
@@ -19,7 +20,7 @@ use crate::primitives::base128::{Base128Fmt, UInt};
 use alloc::vec::Vec;
 use vstd::prelude::*;
 
-use super::ObjectIdentifierFmt;
+use super::{ObjectIdentifierFmt, ObjectIdentifierRefFmt};
 
 verus! {
 
@@ -398,15 +399,340 @@ impl ByteLen<ObjectIdentifier> for ObjectIdentifierFmt {
     }
 }
 
+mod ref_specs {
+    use super::*;
+
+    impl SpecParser for ObjectIdentifierRefFmt {
+        type PVal = ObjectIdentifierSpec;
+
+        open spec fn spec_parse(&self, ibuf: Seq<u8>) -> Option<(int, Self::PVal)> {
+            ObjectIdentifierFmt.spec_parse(ibuf)
+        }
+    }
+
+    impl Consistency for ObjectIdentifierRefFmt {
+        type Val = ObjectIdentifierSpec;
+
+        open spec fn consistent(&self, v: Self::Val) -> bool {
+            ObjectIdentifierFmt.consistent(v)
+        }
+    }
+
+    impl SpecSerializerDps for ObjectIdentifierRefFmt {
+        type SValue = ObjectIdentifierSpec;
+
+        open spec fn spec_serialize_dps(&self, v: Self::SValue, obuf: Seq<u8>) -> Seq<u8> {
+            ObjectIdentifierFmt.spec_serialize_dps(v, obuf)
+        }
+    }
+
+    impl SpecSerializer for ObjectIdentifierRefFmt {
+        type SVal = ObjectIdentifierSpec;
+
+        open spec fn spec_serialize(&self, v: Self::SVal) -> Seq<u8> {
+            ObjectIdentifierFmt.spec_serialize(v)
+        }
+    }
+
+    impl SpecByteLen for ObjectIdentifierRefFmt {
+        type T = ObjectIdentifierSpec;
+
+        open spec fn byte_len(&self, v: Self::T) -> nat {
+            ObjectIdentifierFmt.byte_len(v)
+        }
+    }
+
+}
+
+mod ref_proofs {
+    use super::*;
+
+    impl SafeParser for ObjectIdentifierRefFmt {
+        proof fn lemma_parse_safe(&self, ibuf: Seq<u8>) {
+            ObjectIdentifierFmt.lemma_parse_safe(ibuf);
+        }
+    }
+
+    impl Productive for ObjectIdentifierRefFmt {
+        proof fn lemma_productive(&self, ibuf: Seq<u8>) {
+            ObjectIdentifierFmt.lemma_productive(ibuf);
+        }
+    }
+
+    impl SoundParser for ObjectIdentifierRefFmt {
+        proof fn lemma_parse_sound_value(&self, ibuf: Seq<u8>) {
+            ObjectIdentifierFmt.lemma_parse_sound_value(ibuf);
+        }
+    }
+
+    impl StrictParser for ObjectIdentifierRefFmt {
+        proof fn lemma_parse_strict_consumption(&self, ibuf: Seq<u8>) {
+            ObjectIdentifierFmt.lemma_parse_strict_consumption(ibuf);
+        }
+    }
+
+    impl GoodSerializer for ObjectIdentifierRefFmt {
+        proof fn lemma_serialize_len(&self, v: Self::SVal) {
+            ObjectIdentifierFmt.lemma_serialize_len(v);
+        }
+    }
+
+    impl SPRoundTripDps for ObjectIdentifierRefFmt {
+        proof fn theorem_serialize_dps_parse_roundtrip(&self, v: Self::T, obuf: Seq<u8>) {
+            ObjectIdentifierFmt.theorem_serialize_dps_parse_roundtrip(v, obuf);
+        }
+    }
+
+    impl NonMalleable for ObjectIdentifierRefFmt {
+        proof fn lemma_parse_non_malleable(&self, buf1: Seq<u8>, buf2: Seq<u8>) {
+            ObjectIdentifierFmt.lemma_parse_non_malleable(buf1, buf2);
+        }
+    }
+
+    impl EquivSerializers for ObjectIdentifierRefFmt {
+        proof fn lemma_serialize_equiv_on_empty(&self, v: Self::SVal) {
+            ObjectIdentifierFmt.lemma_serialize_equiv_on_empty(v);
+        }
+    }
+
+}
+
+/// `contents` is exactly one OBJECT IDENTIFIER contents encoding.
+pub open spec fn object_identifier_contents_wf(contents: Seq<u8>) -> bool {
+    ObjectIdentifierFmt.spec_parse(contents) matches Some((n, _)) && n == contents.len()
+}
+
+/// Executable OBJECT IDENTIFIER value that borrows its contents octets.
+///
+/// The arcs are not decoded: the value is the validated encoding itself, so equality is a
+/// byte comparison and a known OID can be matched against [`Self::contents`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ObjectIdentifierRef<'a> {
+    contents: &'a [u8],
+}
+
+impl<'a> DeepView for ObjectIdentifierRef<'a> {
+    type V = ObjectIdentifierSpec;
+
+    closed spec fn deep_view(&self) -> Self::V {
+        (ObjectIdentifierFmt.spec_parse(self.contents@)->0).1
+    }
+}
+
+impl<'a> ObjectIdentifierRef<'a> {
+    #[verifier::type_invariant]
+    spec fn wf(&self) -> bool {
+        object_identifier_contents_wf(self.contents@)
+    }
+
+    /// Wraps OBJECT IDENTIFIER contents octets (without the tag and length), or returns
+    /// `None` if they are not a valid encoding.
+    pub fn from_contents(contents: &'a [u8]) -> (oid: Option<Self>)
+        ensures
+            oid is Some <==> object_identifier_contents_wf(contents@),
+            oid matches Some(oid) ==> oid.deep_view() == (ObjectIdentifierFmt.spec_parse(
+                contents@,
+            )->0).1,
+    {
+        match validate_object_identifier_contents(contents) {
+            Ok(()) => Some(ObjectIdentifierRef { contents }),
+            Err(_) => None,
+        }
+    }
+
+    /// The contents octets, which are the serialization of this value.
+    pub fn contents(&self) -> (contents: &'a [u8])
+        ensures
+            contents@ == ObjectIdentifierFmt.spec_serialize(self.deep_view()),
+            contents@.len() == ObjectIdentifierFmt.byte_len(self.deep_view()),
+            ObjectIdentifierFmt.consistent(self.deep_view()),
+            object_identifier_contents_wf(contents@),
+    {
+        proof {
+            use_type_invariant(self);
+            lemma_object_identifier_contents_serialize(self.contents@);
+        }
+        self.contents
+    }
+}
+
+/// Valid contents octets are the serialization of the value they parse to.
+proof fn lemma_object_identifier_contents_serialize(contents: Seq<u8>)
+    requires
+        object_identifier_contents_wf(contents),
+    ensures
+        ObjectIdentifierFmt.spec_serialize((ObjectIdentifierFmt.spec_parse(contents)->0).1)
+            == contents,
+        ObjectIdentifierFmt.byte_len((ObjectIdentifierFmt.spec_parse(contents)->0).1)
+            == contents.len(),
+        ObjectIdentifierFmt.consistent((ObjectIdentifierFmt.spec_parse(contents)->0).1),
+{
+    let v = (ObjectIdentifierFmt.spec_parse(contents)->0).1;
+    ObjectIdentifierFmt.theorem_parse_serialize_roundtrip(contents);
+    assert(contents[0..contents.len() as int] == contents);
+    ObjectIdentifierFmt.lemma_serialize_len(v);
+    ObjectIdentifierFmt.lemma_parse_sound_value(contents);
+}
+
+/// Checks that `ibuf` is exactly one OBJECT IDENTIFIER contents encoding, without decoding
+/// the arcs.
+#[verifier::loop_isolation(false)]
+fn validate_object_identifier_contents(ibuf: &[u8]) -> (r: Result<(), ParseError>)
+    ensures
+        r is Ok <==> object_identifier_contents_wf(ibuf@),
+        r is Err ==> ObjectIdentifierFmt.spec_parse(ibuf@) is None,
+{
+    let ghost star = Star(Base128Fmt::<true>);
+    reveal(<Star<_> as SpecParser>::spec_parse);
+    broadcast use vstd::seq_lib::lemma_seq_skip_nothing;
+
+    let (n0, _) = Base128Fmt::<true>.parse(&ibuf)?;
+    proof {
+        Base128Fmt::<true>.lemma_parse_safe(ibuf@);
+    }
+    let rest0 = ibuf.skip(n0);
+    let mut rest = rest0;
+    let ghost mut consumed: int = 0;
+
+    while rest.len() > 0
+        invariant
+            0 <= consumed,
+            consumed + rest@.len() == rest0@.len(),
+            rest@ == rest0@.skip(consumed),
+            star.parse_rec(rest0@).0 == consumed + star.parse_rec(rest@).0,
+        decreases rest@.len(),
+    {
+        match Base128Fmt::<true>.parse(&rest) {
+            Ok((n, _)) => {
+                proof {
+                    Base128Fmt::<true>.lemma_parse_safe(rest@);
+                    Base128Fmt::<true>.lemma_productive(rest@);
+                    assert(rest@.skip(n as int) == rest0@.skip(consumed + n));
+                }
+                rest = rest.skip(n);
+                proof {
+                    consumed = consumed + n;
+                }
+            },
+            Err(e) => {
+                proof {
+                    assert(rest0@.skip(star.parse_rec(rest0@).0).len() > 0);
+                }
+                return Err(e);
+            },
+        }
+    }
+    proof {
+        assert(rest0@.skip(star.parse_rec(rest0@).0).len() == 0);
+    }
+    Ok(())
+}
+
+impl<'a> Parser<&'a [u8]> for ObjectIdentifierRefFmt {
+    type PT = ObjectIdentifierRef<'a>;
+
+    fn min_byte_len(&self) -> usize {
+        // The combined first subidentifier takes at least one byte.
+        1
+    }
+
+    fn parse(&self, ibuf: &&'a [u8]) -> PResult<Self::PT> {
+        validate_object_identifier_contents(*ibuf)?;
+        let n = ibuf.len();
+        proof {
+            assert(ibuf@ == ibuf@.subrange(0, n as int));
+        }
+        Ok((n, ObjectIdentifierRef { contents: *ibuf }))
+    }
+}
+
+impl<'a, Output: OutputBuf> Serializer<Output, ObjectIdentifierRef<'a>> for ObjectIdentifierRefFmt {
+    fn serialize_into(&self, v: &ObjectIdentifierRef<'a>, obuf: &mut Output) {
+        obuf.write_bytes(v.contents());
+    }
+}
+
+impl<'a> Prepare<ObjectIdentifierRef<'a>> for ObjectIdentifierRefFmt {
+    fn prepare(&self, v: &ObjectIdentifierRef<'a>) -> Result<usize, PreSerializeError> {
+        Ok(v.contents().len())
+    }
+}
+
+impl<'a> ByteLen<ObjectIdentifierRef<'a>> for ObjectIdentifierRefFmt {
+    fn length(&self, v: &ObjectIdentifierRef<'a>) -> usize {
+        v.contents().len()
+    }
+}
+
 } // verus!
-#[cfg(all(test, feature = "alloc"))]
+#[cfg(test)]
 mod tests {
     use super::*;
-    use crate::asn1::der::OBJECT_IDENTIFIER;
+    use crate::asn1::der::OBJECT_IDENTIFIER_REF;
     use crate::core::exec::{Parser, Prepare, SerializerExt};
 
+    /// DER OBJECT IDENTIFIER TLVs and whether they are valid.
+    const CASES: &[(&[u8], bool)] = &[
+        // 1.2.840
+        (&[0x06, 0x03, 0x2a, 0x86, 0x48], true),
+        // 1.2.840.113549.1.1.11 (sha256WithRSAEncryption)
+        (&[0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b], true),
+        // 0.0
+        (&[0x06, 0x01, 0x00], true),
+        // 2.999.3
+        (&[0x06, 0x03, 0x88, 0x37, 0x03], true),
+        // empty contents
+        (&[0x06, 0x00], false),
+        // non-minimal first subidentifier
+        (&[0x06, 0x02, 0x80, 0x2a], false),
+        // unterminated last arc
+        (&[0x06, 0x02, 0x2a, 0x86], false),
+        // non-minimal later arc
+        (&[0x06, 0x03, 0x2a, 0x80, 0x01], false),
+        // arc exceeds u64
+        (&[0x06, 0x0b, 0x2a, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f], false),
+    ];
+
+    #[test]
+    fn oid_ref_cases() {
+        for &(input, valid) in CASES {
+            let contents = &input[2..];
+            let wrapped = ObjectIdentifierRef::from_contents(contents);
+            assert_eq!(wrapped.is_some(), valid, "{input:02x?}");
+            match OBJECT_IDENTIFIER_REF.parse(&input) {
+                Ok((n, oid)) => {
+                    assert!(valid, "{input:02x?}");
+                    assert_eq!(n, input.len());
+                    assert_eq!(oid.contents(), contents);
+                    assert_eq!(Some(oid), wrapped);
+
+                    let mut buf = [0u8; 16];
+                    let out = &mut buf[..OBJECT_IDENTIFIER_REF.prepare(&oid).unwrap()];
+                    OBJECT_IDENTIFIER_REF.serialize(&oid, out);
+                    assert_eq!(out, input);
+                },
+                Err(_) => assert!(!valid, "{input:02x?}"),
+            }
+        }
+    }
+
+    #[cfg(feature = "alloc")]
+    #[test]
+    fn oid_ref_agrees_with_oid() {
+        use crate::asn1::der::OBJECT_IDENTIFIER;
+        for &(input, _) in CASES {
+            assert_eq!(
+                OBJECT_IDENTIFIER.parse(&input).map(|(n, _)| n).ok(),
+                OBJECT_IDENTIFIER_REF.parse(&input).map(|(n, _)| n).ok(),
+                "{input:02x?}",
+            );
+        }
+    }
+
+    #[cfg(feature = "alloc")]
     #[test]
     fn oid_roundtrips_multibyte_first_subidentifier() {
+        use crate::asn1::der::OBJECT_IDENTIFIER;
         let input = [0x06, 0x03, 0x88, 0x37, 0x03]; // 2.999.3
         let (_, value) = OBJECT_IDENTIFIER.parse(&&input[..]).unwrap();
         assert_eq!(value.first(), 2);
@@ -418,8 +744,10 @@ mod tests {
         assert_eq!(output, input);
     }
 
+    #[cfg(feature = "alloc")]
     #[test]
     fn oid_rejects_nonminimal_subidentifier() {
+        use crate::asn1::der::OBJECT_IDENTIFIER;
         let input = [0x06, 0x02, 0x80, 0x2a];
         assert!(OBJECT_IDENTIFIER.parse(&&input[..]).is_err());
     }

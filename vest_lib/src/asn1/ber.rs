@@ -6,8 +6,8 @@
 //! SEQUENCE and SEQUENCE OF similarly accept both length forms for parsing and normalize to definite for serialization.
 use crate::asn1::{
     ASN1Fmt, BmpStringFmt, BoolFmt, Class, EnumeratedFmt, Ia5StringFmt, IntegerFmt, NullFmt,
-    NumericStringFmt, ObjectIdentifierFmt, PrintableStringFmt, RealFmt, TagFmt, TeletexStringFmt,
-    UniversalStringFmt, Utf8StringFmt, BER,
+    NumericStringFmt, ObjectIdentifierFmt, ObjectIdentifierRefFmt, PrintableStringFmt, RealFmt,
+    TagFmt, TeletexStringFmt, UniversalStringFmt, Utf8StringFmt, BER,
 };
 use crate::combinators::{Eof, SuffixTagged};
 use crate::core::spec::SpecByteLen;
@@ -57,6 +57,8 @@ pub type EnumeratedTlvFmt = ASN1Fmt<EnumeratedFmt, BER>;
 pub type Enumerated16TlvFmt = ASN1Fmt<Integer16Fmt, BER>;
 
 pub type ObjectIdentifierTlvFmt = ASN1Fmt<ObjectIdentifierFmt, BER>;
+
+pub type ObjectIdentifierRefTlvFmt = ASN1Fmt<ObjectIdentifierRefFmt, BER>;
 
 pub type RealTlvFmt = ASN1Fmt<RealFmt<BER>, BER>;
 
@@ -111,6 +113,12 @@ pub const ENUMERATED16: Enumerated16TlvFmt = ASN1Fmt(TagFmt::ENUMERATED, Integer
 pub const OBJECT_IDENTIFIER: ObjectIdentifierTlvFmt = ASN1Fmt(
     TagFmt::OBJECT_IDENTIFIER,
     ObjectIdentifierFmt,
+);
+
+/// OBJECT IDENTIFIER with a borrowed [`ObjectIdentifierRef`](super::ObjectIdentifierRef) value.
+pub const OBJECT_IDENTIFIER_REF: ObjectIdentifierRefTlvFmt = ASN1Fmt(
+    TagFmt::OBJECT_IDENTIFIER,
+    ObjectIdentifierRefFmt,
 );
 
 pub const REAL: RealTlvFmt = ASN1Fmt(TagFmt::REAL, RealFmt::<BER>);
