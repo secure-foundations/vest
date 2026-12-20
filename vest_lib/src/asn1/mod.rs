@@ -99,6 +99,7 @@ pub use numericstring::NumericStringOwned;
 pub use numericstring::{NumericString, NumericStringFmt, NumericStringSpec};
 #[cfg(feature = "alloc")]
 pub use oid::ObjectIdentifier;
+pub use oid::ObjectIdentifierRef;
 pub use oid::ObjectIdentifierSpec;
 #[cfg(feature = "alloc")]
 pub use printablestring::PrintableStringOwned;
@@ -225,6 +226,14 @@ pub struct EnumeratedFmt;
 /// ASN.1 OBJECT IDENTIFIER contents format.
 #[derive(Clone, Copy)]
 pub struct ObjectIdentifierFmt;
+
+/// ASN.1 OBJECT IDENTIFIER contents format with a borrowed value.
+///
+/// Accepts the same encodings as [`ObjectIdentifierFmt`] and has the same specification, but
+/// parses to an [`ObjectIdentifierRef`] over the input instead of decoding the arcs, so it
+/// does not allocate and needs no `alloc` feature.
+#[derive(Clone, Copy)]
+pub struct ObjectIdentifierRefFmt;
 
 /// ASN.1 REAL contents format.
 ///
