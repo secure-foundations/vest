@@ -128,14 +128,6 @@ proof fn lemma_pow32768_4()
     reveal_with_fuel(pow, 5);
 }
 
-proof fn lemma_from_groups_lsf_empty(groups: Seq<u16>)
-    requires
-        groups.len() == 0,
-    ensures
-        nat_from_groups_lsf(groups) == 0,
-{
-}
-
 proof fn lemma_from_groups_lsf_cons(g: u16, rest: Seq<u16>)
     ensures
         nat_from_groups_lsf(seq![g] + rest) == (g % 32768) as nat + 32768 * nat_from_groups_lsf(
@@ -180,12 +172,11 @@ proof fn lemma_from_groups_lsf_upper_bound(groups: Seq<u16>, k: nat)
     decreases groups.len(),
 {
     lemma_pow_positive(32768, k);
-    if groups.len() == 0 {
-    } else {
+    if groups.len() > 0 {
         let rest = groups.drop_first();
         if k == 0 {
-            assert(rest.len() == 0);
-            lemma_from_groups_lsf_empty(rest);
+            reveal_with_fuel(nat_from_groups_lsf, 2);
+
             lemma_pow0(32768);
         } else {
             let k1 = (k - 1) as nat;
@@ -194,14 +185,6 @@ proof fn lemma_from_groups_lsf_upper_bound(groups: Seq<u16>, k: nat)
             }
             lemma_from_groups_lsf_upper_bound(rest, k1);
             lemma_pow32768_succ(k1);
-            let p = (groups[0] % 32768) as nat;
-            let r = nat_from_groups_lsf(rest);
-            let b = pow(32768, k1);
-            assert(p + 32768 * r < 16 * (b * 32768)) by (nonlinear_arith)
-                requires
-                    p < 32768,
-                    r < 16 * b,
-            ;
         }
     }
 }
@@ -253,7 +236,6 @@ proof fn lemma_to_groups_lsf_props(n: nat)
 {
     if n >= 32768 {
         let q = n / 32768;
-        assert(q >= 1);
         lemma_to_groups_lsf_props(q);
         let groups = nat_to_groups_lsf(n);
         let rest = nat_to_groups_lsf(q);
@@ -277,23 +259,13 @@ proof fn lemma_to_groups_lsf_bound(n: nat, k: nat)
     decreases k,
 {
     lemma_to_groups_lsf_props(n);
-    if n < 32768 {
-        if k == 0 {
-            lemma_pow0(32768);
-        }
-    } else {
-        if k == 0 {
-            lemma_pow0(32768);
-            assert(false);
-        }
+    if k == 0 {
+        lemma_pow0(32768);
+    } else if n >= 32768 {
         let k1 = (k - 1) as nat;
         let q = n / 32768;
         lemma_pow32768_succ(k1);
         let b = pow(32768, k1);
-        assert(n < 32768 * (16 * b)) by (nonlinear_arith)
-            requires
-                n < 16 * (b * 32768),
-        ;
         lemma_multiply_divide_lt(n as int, 32768, 16 * b);
         lemma_to_groups_lsf_bound(q, k1);
         lemma_to_groups_lsf_props(q);
@@ -313,25 +285,25 @@ proof fn lemma_to_groups_lsf_u64_bound(v: u64)
     lemma_to_groups_lsf_bound(v as nat, 4);
 }
 
-proof fn lemma_to_from_groups_lsf_roundtrip(n: nat)
+/// Decoding the shortest payload sequence recovers the original number.
+proof fn lemma_decode_encode(n: nat)
     ensures
         nat_from_groups_lsf(nat_to_groups_lsf(n)) == n,
     decreases n,
 {
     lemma_to_groups_lsf_props(n);
     if n < 32768 {
-        lemma_from_groups_lsf_cons(n as u16, Seq::empty());
-        assert(seq![n as u16] + Seq::<u16>::empty() =~= seq![n as u16]);
-        lemma_from_groups_lsf_empty(Seq::<u16>::empty());
+        reveal_with_fuel(nat_from_groups_lsf, 2);
     } else {
         let q = n / 32768;
-        lemma_to_from_groups_lsf_roundtrip(q);
+        lemma_decode_encode(q);
         lemma_from_groups_lsf_cons((n % 32768) as u16, nat_to_groups_lsf(q));
         lemma_fundamental_div_mod(n as int, 32768);
     }
 }
 
-proof fn lemma_from_to_groups_lsf_roundtrip(groups: Seq<u16>)
+/// The reverse direction needs minimality: no redundant high zero group.
+proof fn lemma_encode_decode(groups: Seq<u16>)
     requires
         groups.len() > 0,
         groups.len() > 1 ==> groups.last() != 0,
@@ -343,15 +315,13 @@ proof fn lemma_from_to_groups_lsf_roundtrip(groups: Seq<u16>)
     let g = groups[0];
     let rest = groups.drop_first();
     assert(groups =~= seq![g] + rest);
-    lemma_from_groups_lsf_cons(g, rest);
     let n = nat_from_groups_lsf(groups);
     if rest.len() == 0 {
-        lemma_from_groups_lsf_empty(rest);
-        assert(n == g as nat);
+        reveal_with_fuel(nat_from_groups_lsf, 2);
         assert(groups =~= seq![g]);
     } else {
         assert(rest.last() == groups.last());
-        lemma_from_to_groups_lsf_roundtrip(rest);
+        lemma_encode_decode(rest);
         let r = nat_from_groups_lsf(rest);
         lemma_from_groups_lsf_positive(rest);
         assert(n >= 32768);
@@ -368,6 +338,7 @@ broadcast proof fn lemma_group_payload_mask(g: u16)
 }
 
 proof fn lemma_group_bits()
+    by (bit_vector)
     ensures
         forall|g: u16| #![auto] (g | GROUP_CONTINUATION) & GROUP_CONTINUATION != 0,
         forall|g: u16| #![auto] g < 32768 ==> g & GROUP_CONTINUATION == 0,
@@ -377,14 +348,6 @@ proof fn lemma_group_bits()
             #![auto]
             g & GROUP_CONTINUATION != 0 ==> ((g % 32768) | GROUP_CONTINUATION) == g,
 {
-    assert(forall|g: u16| #![auto] (g | GROUP_CONTINUATION) & GROUP_CONTINUATION != 0)
-        by (bit_vector);
-    assert(forall|g: u16| #![auto] g < 32768 ==> g & GROUP_CONTINUATION == 0) by (bit_vector);
-    assert(forall|g: u16| #![auto] g & GROUP_CONTINUATION == 0 ==> g < 32768) by (bit_vector);
-    assert(forall|g: u16| #![auto] ((g | GROUP_CONTINUATION) % 32768) == g % 32768) by (bit_vector);
-    assert(forall|g: u16|
-        #![auto]
-        g & GROUP_CONTINUATION != 0 ==> ((g % 32768) | GROUP_CONTINUATION) == g) by (bit_vector);
 }
 
 proof fn lemma_u64_shr15_is_div(v: u64)
@@ -416,8 +379,7 @@ proof fn lemma_star_byte_len_groups(vs: Seq<u16>)
 {
     reveal(<Star<_> as SpecByteLen>::byte_len);
     if vs.len() > 0 {
-        let prefix = vs.drop_last();
-        lemma_star_byte_len_groups(prefix);
+        lemma_star_byte_len_groups(vs.drop_last());
     }
 }
 
@@ -469,29 +431,24 @@ proof fn lemma_varint_u16be_lsf_fmt_sound_nonmal_inv()
         == pair by {
         let (cont_groups, term_group) = pair;
         let groups = cont_groups.push(term_group);
-        assert(groups.last() == term_group);
-        assert(term_group < 32768);
         lemma_from_groups_lsf_upper_bound(groups, 4);
         lemma_pow32768_4();
         let n = nat_from_groups_lsf(groups);
-        assert((n as u64) as nat == n);
 
         let payload = groups.map_values(|g: u16| (g % 32768) as u16);
         lemma_from_groups_lsf_modulo(groups);
         assert forall|i: int| 0 <= i < payload.len() implies payload[i] < 32768 by {}
         assert(payload.last() == term_group);
-        lemma_from_to_groups_lsf_roundtrip(payload);
+        lemma_encode_decode(payload);
         let encoded = nat_to_groups_lsf(n);
-        assert(encoded == payload);
-        assert(encoded.last() == term_group);
-        assert forall|i: int| 0 <= i < cont_groups.len() implies encoded.drop_last().map_values(
-            |g: u16| g | GROUP_CONTINUATION,
-        )[i] == cont_groups[i] by {
-            let g = cont_groups[i];
-            assert(g == groups[i]);
-            assert(g & GROUP_CONTINUATION != 0);
+        let restored = encoded.drop_last().map_values(|g: u16| g | GROUP_CONTINUATION);
+        assert(restored =~= cont_groups) by {
+            assert forall|i: int| 0 <= i < cont_groups.len() implies restored[i]
+                == cont_groups[i] by {
+                assert(groups[i] == cont_groups[i]);
+                assert(cont_groups[i] & GROUP_CONTINUATION != 0);
+            }
         }
-        assert(encoded.drop_last().map_values(|g: u16| g | GROUP_CONTINUATION) =~= cont_groups);
     }
 }
 
@@ -507,14 +464,10 @@ proof fn lemma_varint_u16be_lsf_fmt_unambiguous<const MINIMAL: bool>()
         let groups = nat_to_groups_lsf(o as nat);
         lemma_to_groups_lsf_props(o as nat);
         let cont_groups = groups.drop_last().map_values(|g: u16| g | GROUP_CONTINUATION);
-        let groups2 = cont_groups.push(groups.last());
-
-        lemma_to_from_groups_lsf_roundtrip(o as nat);
-        lemma_from_groups_lsf_modulo(groups);
-        lemma_from_groups_lsf_modulo(groups2);
-        let m1 = groups2.map_values(|g: u16| (g % 32768) as u16);
-        let m2 = groups.map_values(|g: u16| (g % 32768) as u16);
-        assert(m1 =~= m2);
+        let wire = cont_groups.push(groups.last());
+        lemma_decode_encode(o as nat);
+        lemma_from_groups_lsf_modulo(wire);
+        assert(wire.map_values(|g: u16| (g % 32768) as u16) =~= groups);
     }
 }
 
@@ -579,25 +532,15 @@ proof fn lemma_star_scan(ibuf: Seq<u8>, k: int, groups: Seq<u16>)
         assert(ibuf[0..] =~= ibuf);
         assert(groups[0..0] + star.parse_rec(ibuf).1 =~= star.parse_rec(ibuf).1);
     } else {
-        assert(ibuf[0..] =~= ibuf);
-        assert(groups[0] & GROUP_CONTINUATION != 0 && U16Be.spec_parse(ibuf[2int * 0..]) == Some(
-            (2int, groups[0]),
-        ));
-        let ibuf1 = ibuf[2..];
-        let groups1 = groups.drop_first();
-        let k1 = k - 1;
-        assert forall|j: int| 0 <= j < k1 implies #[trigger] groups1[j] & GROUP_CONTINUATION != 0
-            && U16Be.spec_parse(ibuf1[2 * j..]) == Some((2int, groups1[j])) by {
-            assert(groups1[j] == groups[j + 1]);
-            assert(ibuf1[2 * j..] =~= ibuf[2 * (j + 1)..]);
-            assert(groups[j + 1] & GROUP_CONTINUATION != 0 && U16Be.spec_parse(ibuf[2 * (j + 1)..])
-                == Some((2int, groups[j + 1])));
-        }
-        lemma_star_scan(ibuf1, k1, groups1);
-        assert(ibuf1[2 * k1..] =~= ibuf[2 * k..]);
-        assert(ibuf[2int..] =~= ibuf1);
-        let vs_rest = star.parse_rec(ibuf[2 * k..]).1;
-        assert(seq![groups[0]] + (groups1[0..k1] + vs_rest) =~= groups[0..k] + vs_rest);
+        // Extend the known prefix by one group, leaving the rest of the scan untouched.
+        let j = k - 1;
+        lemma_star_scan(ibuf, j, groups);
+        let suffix = ibuf[2 * j..];
+        assert(groups[j] & GROUP_CONTINUATION != 0);
+        assert(U16Be.spec_parse(suffix) == Some((2int, groups[j])));
+        assert(suffix[2..] =~= ibuf[2 * k..]);
+        let tail = star.parse_rec(ibuf[2 * k..]).1;
+        assert(groups[0..j] + (seq![groups[j]] + tail) =~= groups[0..k] + tail);
     }
 }
 
@@ -614,7 +557,7 @@ proof fn lemma_star_stop(ibuf: Seq<u8>)
 }
 
 /// Relates the inner (wire-level) parse to a scan that found `k` continuation groups.
-proof fn lemma_inner_parse_from_scan<const MINIMAL: bool>(ibuf: Seq<u8>, k: int, groups: Seq<u16>)
+proof fn lemma_inner_parse_from_scan(ibuf: Seq<u8>, k: int, groups: Seq<u16>)
     requires
         0 <= k,
         2 * k <= ibuf.len(),
@@ -636,7 +579,6 @@ proof fn lemma_inner_parse_from_scan<const MINIMAL: bool>(ibuf: Seq<u8>, k: int,
         },
 {
     reveal(<Star<_> as SpecParser>::spec_parse);
-    let star = Star(continuation_group());
     lemma_star_scan(ibuf, k, groups);
     lemma_star_stop(ibuf[2 * k..]);
     assert(groups[0..k] + Seq::<u16>::empty() =~= groups[0..k]);
@@ -663,9 +605,6 @@ fn scan_groups<const MINIMAL: bool>(ibuf: &&[u8]) -> (out: PResult<
         },
         out is Err ==> varint_u16be_lsf_fmt::<MINIMAL>().inner.spec_parse(ibuf@) is None,
 {
-    let ghost fmt = varint_u16be_lsf_fmt::<MINIMAL>();
-    let ghost star = Star(continuation_group());
-
     let mut groups = [0u16;VARINT_U16BE_LSF_MAX_GROUPS];
     let mut i: usize = 0;
     let mut rest: &[u8] = *ibuf;
@@ -696,7 +635,7 @@ fn scan_groups<const MINIMAL: bool>(ibuf: &&[u8]) -> (out: PResult<
             Ok((_, g)) => g,
             Err(e) => {
                 proof {
-                    lemma_inner_parse_from_scan::<MINIMAL>(ibuf@, i as int, groups@);
+                    lemma_inner_parse_from_scan(ibuf@, i as int, groups@);
                 }
                 return Err(e);
             },
@@ -708,7 +647,7 @@ fn scan_groups<const MINIMAL: bool>(ibuf: &&[u8]) -> (out: PResult<
         if g & GROUP_CONTINUATION == 0 {
             let count = i + 1;
             proof {
-                lemma_inner_parse_from_scan::<MINIMAL>(ibuf@, i as int, groups@);
+                lemma_inner_parse_from_scan(ibuf@, i as int, groups@);
                 let gs = groups@[0..count];
                 assert(gs.drop_last() =~= groups@[0..i]);
                 assert(gs.last() == g);
@@ -745,7 +684,6 @@ fn u64_from_groups_lsf(groups: &[u16; VARINT_U16BE_LSF_MAX_GROUPS], count: usize
     let mut acc: u64 = (groups[j] & GROUP_PAYLOAD_MASK) as u64;
     proof {
         lemma_from_groups_lsf_skip(gs, j as int);
-        lemma_from_groups_lsf_empty(gs[count..]);
     }
     while j > 0
         invariant
@@ -755,8 +693,7 @@ fn u64_from_groups_lsf(groups: &[u16; VARINT_U16BE_LSF_MAX_GROUPS], count: usize
     {
         j -= 1;
         proof {
-            let g = groups@[j as int];
-            assert(gs[j as int] == g);
+            let g = gs[j as int];
             lemma_from_groups_lsf_skip(gs, j as int);
             lemma_from_groups_lsf_skip_le(gs, j as int);
             lemma_u64_shl15_or_is_group(acc, g);
@@ -966,7 +903,6 @@ impl<Output: OutputBuf, const MINIMAL: bool> Serializer<Output, u64> for VarintU
     #[verifier::loop_isolation(false)]
     fn serialize_into(&self, v: &u64, obuf: &mut Output) {
         broadcast use crate::core::exec::output::outbuf_lemmas;
-        broadcast use lemma_group_payload_mask;
 
         let ghost groups = nat_to_groups_lsf(*v as nat);
         let ghost cont_groups = groups.drop_last().map_values(|g: u16| g | GROUP_CONTINUATION);
@@ -1005,8 +941,6 @@ impl<Output: OutputBuf, const MINIMAL: bool> Serializer<Output, u64> for VarintU
                 lemma_to_groups_lsf_props(cur as nat);
                 let suffix = groups[i..];
                 assert(suffix[0] == groups[i]);
-                assert(groups[i] == (cur as nat % 32768) as u16);
-                assert(suffix.len() > 1);
                 assert(groups[i + 1..] =~= suffix.drop_first());
                 assert(suffix.drop_first() =~= nat_to_groups_lsf(cur as nat / 32768));
                 assert(cont_groups[i] == g);
@@ -1022,10 +956,7 @@ impl<Output: OutputBuf, const MINIMAL: bool> Serializer<Output, u64> for VarintU
         let g = cur as u16;
         proof {
             lemma_to_groups_lsf_props(cur as nat);
-            let suffix = groups[i..];
-            assert(suffix.len() == 1);
-            assert(i == groups.len() - 1);
-            assert(groups.last() == suffix[0]);
+            assert(groups[i..] =~= seq![g]);
             assert(cont_groups[i..] =~= Seq::<u16>::empty());
             reveal(<Star<_> as SpecSerializer>::spec_serialize);
             assert(star.spec_serialize(Seq::<u16>::empty()) == Seq::<u8>::empty());

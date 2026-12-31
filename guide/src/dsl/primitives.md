@@ -55,12 +55,11 @@ wider form is rejected, which is what keeps the format non-malleable.
 
 **Preparation and serialization.** Preparation reports the width of the shortest encoding for that value. Serialization writes exactly that form.
 
-`varint_u16be_lsf` maps to `u64`. It stores the least significant 15 bits first,
-then the next 15, and so on. Each group is a big-endian `u16`, even in a
-little-endian file. The high bit means another group follows.
-
-For example, 32768 has a low group of 0 and a high group of 1. Setting the
-continuation bit on the first group gives `80 00 00 01`.
+`varint_u16be_lsf` is an unsigned integer built from 16-bit groups and maps to `u64` in Rust.
+Each group is a big-endian `u16`: bit 15 is set when another group follows, and bits 14..0
+carry the next 15 bits of the value, least-significant group first. Values up to 32767 are
+byte-identical to a big-endian `u16`. The groups
+are always big-endian, whatever the file's byte order.
 
 ```vest
 record = {
@@ -78,9 +77,11 @@ record = {
 | 2147483647 | `ff ff ff ff 00 01` |
 | 18446744073709551615 | `ff ff ff ff ff ff ff ff 00 0f` |
 
-**Parsing.** Only the shortest encoding is accepted. The last group cannot be
-zero unless it is the only group. Four groups carry 60 bits, so a fifth group
-must fit in the remaining four bits and cannot request a sixth.
+**Parsing.** Reads groups until one has bit 15 clear, and interprets the payloads as a `u64`.
+At most five groups are accepted, and the fifth may set only bits 3..0, since its other
+bits would fall beyond the 64th bit of the value. A sixth group or a forbidden fifth-group
+bit is an overflow error. Only the *shortest* encoding is accepted: a final group with a zero
+payload is rejected unless it is the only group, so the format is non-malleable.
 
 **Preparation and serialization.** Preparation reports the width of the shortest encoding
 (two bytes per group). It never fails, because every `u64` fits in five groups.
