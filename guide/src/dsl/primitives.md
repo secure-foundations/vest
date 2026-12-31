@@ -55,6 +55,38 @@ wider form is rejected, which is what keeps the format non-malleable.
 
 **Preparation and serialization.** Preparation reports the width of the shortest encoding for that value. Serialization writes exactly that form.
 
+`varint_u16be_lsf` is an unsigned integer built from 16-bit groups and maps to `u64` in Rust.
+Each group is a big-endian `u16`: bit 15 is set when another group follows, and bits 14..0
+carry the next 15 bits of the value, least-significant group first. Values up to 32767 are
+byte-identical to a big-endian `u16`. The groups
+are always big-endian, whatever the file's byte order.
+
+```vest
+record = {
+    @len: varint_u16be_lsf, // 2, 4, 6, 8, or 10 bytes
+    data: [u8; @len],
+}
+```
+
+| value | bytes |
+|---|---|
+| 0 | `00 00` |
+| 32767 | `7f ff` |
+| 32768 | `80 00 00 01` |
+| 65535 | `ff ff 00 01` |
+| 2147483647 | `ff ff ff ff 00 01` |
+| 18446744073709551615 | `ff ff ff ff ff ff ff ff 00 0f` |
+
+**Parsing.** Reads groups until one has bit 15 clear, and interprets the payloads as a `u64`.
+At most five groups are accepted, and the fifth may set only bits 3..0, since its other
+bits would fall beyond the 64th bit of the value. A sixth group or a forbidden fifth-group
+bit is an overflow error. Only the *shortest* encoding is accepted: a final group with a zero
+payload is rejected unless it is the only group, so the format is non-malleable.
+
+**Preparation and serialization.** Preparation reports the width of the shortest encoding
+(two bytes per group). It never fails, because every `u64` fits in five groups.
+Serialization writes exactly that form.
+
 The `vest_lib` backend also supports other variable-length integers such as `uleb128`, `base128` (VLQ), and `base256`. We plan to expose them in the DSL soon.
 
 ## Bytes and arrays

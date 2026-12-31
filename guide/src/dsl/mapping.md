@@ -11,6 +11,7 @@ that carries the parser, serializer, and proofs. See
 |---|---|
 | `name = u8` (or `u16`, `u24`, `u32`, `u64`) | `type Name = u8` |
 | `name = btc_varint` | `type Name = u64` |
+| `name = varint_u16be_lsf` | `type Name = u64` |
 | `name = u16 \| {1..0xffff}` | `type Name = u16` |
 | `name = enum { A = 1, B = 2, }` | `enum Name { A = 1, B = 2 }` |
 | `name = enum { A = 1, B = 2, ... }` | `enum Name { A = 1, B = 2, Unknown(u8) }` |

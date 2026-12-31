@@ -10,6 +10,7 @@ VEST_FILES += ./src/stress_dynamic_depth.vest
 VEST_FILES += ./src/compiler_regressions.vest
 VEST_FILES += ./src/inline_refinements.vest
 VEST_FILES += ./src/recursive_emission.vest
+VEST_FILES += ./src/varnum.vest
 # The Vest compiler lays out the files it generates; only the hand-written
 # harness is formatted here.
 VERUSFMT_FILES := ./src/lib.rs ./src/client_ergonomics_checks.rs

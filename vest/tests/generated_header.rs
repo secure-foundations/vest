@@ -12,3 +12,22 @@ fn generated_header_identifies_compiler_and_uses_prelude() {
     assert!(!generated.contains("use vstd::prelude::*;"));
     assert!(!generated.contains("use vest_lib::combinators::*;"));
 }
+
+#[test]
+fn varint_import_tracks_primitive_use_not_identifier_prefixes() {
+    let import = "use vest_lib::primitives::varint_u16be_lsf::VarintU16BeLsf;";
+    let source = "varint_u16_be_lsf = u8
+                  varint_u16be_lsf_header = u16
+                  packet = { header: varint_u16be_lsf_header, }";
+    assert!(!vest::compile("names.vest", source.into())
+        .unwrap()
+        .contains(import));
+    for source in [
+        "row = { values: [varint_u16be_lsf; 2], }",
+        "row = { const magic: varint_u16be_lsf = 40000, }",
+    ] {
+        assert!(vest::compile("row.vest", source.into())
+            .unwrap()
+            .contains(import));
+    }
+}

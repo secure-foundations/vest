@@ -13,7 +13,7 @@ These words are reserved and cannot be used as identifiers:
 ```text
 macro   const   enum   choose   wrap
 Option  Vec     Tail   Nothing  Never
-btc_varint      uleb128
+btc_varint      uleb128         varint_u16be_lsf
 ```
 
 Integer type names are also reserved: any `u` or `i` followed by digits, so

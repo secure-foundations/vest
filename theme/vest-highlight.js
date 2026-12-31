@@ -50,7 +50,7 @@
       keywords: {
         $pattern: /[A-Za-z_][A-Za-z0-9_]*/,
         keyword: "macro const enum choose wrap bits",
-        type: "Option Vec Tail Nothing Never btc_varint uleb128",
+        type: "Option Vec Tail Nothing Never btc_varint uleb128 varint_u16be_lsf",
       },
       contains: [
         // Put comments and strings before punctuation that can open them.

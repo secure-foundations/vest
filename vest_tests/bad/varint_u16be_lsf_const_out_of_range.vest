@@ -1,0 +1,5 @@
+// A `varint_u16be_lsf` carries a `u64`; a constant above `u64::MAX` is rejected.
+msg = {
+  const tag: varint_u16be_lsf = 18446744073709551616,
+  body: u8,
+}

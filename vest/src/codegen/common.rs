@@ -915,6 +915,7 @@ impl<'a> Analysis<'a> {
             }
             vestir::IntCombinator::BtcVarint => quote! { u64 },
             vestir::IntCombinator::ULEB128 => quote! { u64 },
+            vestir::IntCombinator::VarintU16BeLsf => quote! { u64 },
         }
     }
 
@@ -939,6 +940,7 @@ impl<'a> Analysis<'a> {
             },
             IntCombinator::BtcVarint => quote! { VarInt<true> },
             IntCombinator::ULEB128 => quote! { ULeb128<true, 10> },
+            IntCombinator::VarintU16BeLsf => quote! { VarintU16BeLsf<true> },
             // Unsupported widths are rejected during type checking
             // (`check_int_combinator_supported`), so reaching this arm is an internal error.
             other => panic!(
@@ -969,6 +971,7 @@ impl<'a> Analysis<'a> {
             },
             IntCombinator::BtcVarint => quote! { VarInt::<true> },
             IntCombinator::ULEB128 => quote! { ULeb128::<true, 10> },
+            IntCombinator::VarintU16BeLsf => quote! { VarintU16BeLsf::<true> },
             other => panic!(
                 "unsupported integer combinator in spec emitter: {:?}",
                 other
@@ -2009,7 +2012,9 @@ pub(crate) fn int_literal(value: i128, combinator: &vestir::IntCombinator) -> To
             let lit = proc_macro2::Literal::u64_unsuffixed(value as u64);
             quote! { #lit }
         }
-        vestir::IntCombinator::BtcVarint | vestir::IntCombinator::ULEB128 => {
+        vestir::IntCombinator::BtcVarint
+        | vestir::IntCombinator::ULEB128
+        | vestir::IntCombinator::VarintU16BeLsf => {
             let lit = proc_macro2::Literal::u64_unsuffixed(value as u64);
             quote! { #lit }
         }

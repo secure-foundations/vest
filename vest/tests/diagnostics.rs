@@ -99,6 +99,10 @@ fn semantic_boundaries() {
             "sum_import_collision.vest",
             "would generate Rust name `Sum`",
         ),
+        (
+            "varint_u16be_lsf_import_collision.vest",
+            "would generate Rust name `VarintU16BeLsf`",
+        ),
         ("const_name_collision.vest", "duplicate format definition"),
         ("wildcard_nested_path.vest", "invalid nested field access"),
     ] {

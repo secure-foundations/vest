@@ -66,6 +66,33 @@ pub enum ParamDefn<'i> {
     },
 }
 
+impl<'i> CombinatorInner<'i> {
+    /// Direct format children, excluding constants and the enclosing reparse chain.
+    pub(crate) fn for_each_child<'a>(&'a self, mut visit: impl FnMut(&'a Combinator<'i>)) {
+        match self {
+            Self::Struct(s) => {
+                for field in &s.fields {
+                    if let StructField::Ordinary { combinator, .. }
+                    | StructField::Dependent { combinator, .. } = field
+                    {
+                        visit(combinator);
+                    }
+                }
+            }
+            Self::Choice(c) => match &c.choices {
+                Choices::Enums(bs) => bs.iter().for_each(|(_, b)| visit(b)),
+                Choices::Ints(bs) => bs.iter().for_each(|(_, b)| visit(b)),
+                Choices::Arrays(bs) => bs.iter().for_each(|(_, b)| visit(b)),
+            },
+            Self::Wrap(WrapCombinator { combinator, .. })
+            | Self::Array(ArrayCombinator { combinator, .. })
+            | Self::Vec(VecCombinator::Vec(combinator))
+            | Self::Option(OptionCombinator(combinator)) => visit(combinator),
+            _ => {}
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Combinator<'i> {
     pub inner: CombinatorInner<'i>,
@@ -269,6 +296,7 @@ pub enum IntCombinator {
     Unsigned(u8),
     BtcVarint,
     ULEB128,
+    VarintU16BeLsf,
 }
 
 impl IntCombinator {
@@ -276,7 +304,7 @@ impl IntCombinator {
     pub fn logical_width(&self) -> u8 {
         match self {
             IntCombinator::Unsigned(n) | IntCombinator::Signed(n) => *n,
-            IntCombinator::BtcVarint | IntCombinator::ULEB128 => 64,
+            IntCombinator::BtcVarint | IntCombinator::ULEB128 | IntCombinator::VarintU16BeLsf => 64,
         }
     }
 
@@ -1075,6 +1103,7 @@ impl Display for IntCombinator {
             IntCombinator::Unsigned(n) => write!(f, "u{}", n),
             IntCombinator::BtcVarint => write!(f, "VarInt"),
             IntCombinator::ULEB128 => write!(f, "u64"),
+            IntCombinator::VarintU16BeLsf => write!(f, "varint_u16be_lsf"),
         }
     }
 }
@@ -1722,6 +1751,7 @@ fn build_int_combinator(pair: pest::iterators::Pair<Rule>) -> BuildResult<IntCom
         Rule::signed => IntCombinator::Signed(width()?),
         Rule::btc_varint => IntCombinator::BtcVarint,
         Rule::uleb128 => IntCombinator::ULEB128,
+        Rule::varint_u16be_lsf => IntCombinator::VarintU16BeLsf,
         _ => unreachable!(),
     })
 }

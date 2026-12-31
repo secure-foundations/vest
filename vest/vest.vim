@@ -23,7 +23,7 @@ endif
 syntax keyword vestKeyword const enum choose wrap macro bits
 
 syntax keyword vestType Option Vec Tail Nothing Never
-syntax match   vestType "\<\%(btc_varint\|uleb128\)\>"
+syntax match   vestType "\<\%(btc_varint\|uleb128\|varint_u16be_lsf\)\>"
 " `int_combinator`: (u|i) followed by an arbitrary bit width, e.g. u8, u24, i64.
 syntax match   vestType "\<[ui]\d\+\>"
 

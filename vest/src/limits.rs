@@ -75,34 +75,6 @@ pub(crate) fn check_source(source: &str) -> BuildResult<()> {
     Ok(())
 }
 
-fn push_fields<'a, 'i>(
-    inner: &'a CombinatorInner<'i>,
-    depth: usize,
-    work: &mut Vec<(&'a Combinator<'i>, usize)>,
-) {
-    match inner {
-        CombinatorInner::Struct(s) => {
-            for f in &s.fields {
-                match f {
-                    StructField::Ordinary { combinator, .. }
-                    | StructField::Dependent { combinator, .. } => work.push((combinator, depth)),
-                    _ => {}
-                }
-            }
-        }
-        CombinatorInner::Choice(c) => match &c.choices {
-            Choices::Enums(bs) => work.extend(bs.iter().map(|(_, b)| (b, depth))),
-            Choices::Ints(bs) => work.extend(bs.iter().map(|(_, b)| (b, depth))),
-            Choices::Arrays(bs) => work.extend(bs.iter().map(|(_, b)| (b, depth))),
-        },
-        CombinatorInner::Wrap(WrapCombinator { combinator, .. })
-        | CombinatorInner::Array(ArrayCombinator { combinator, .. })
-        | CombinatorInner::Vec(VecCombinator::Vec(combinator))
-        | CombinatorInner::Option(OptionCombinator(combinator)) => work.push((combinator, depth)),
-        _ => {}
-    }
-}
-
 fn check_length(
     len: &LengthExpr<'_>,
     base_depth: usize,
@@ -179,7 +151,8 @@ pub(crate) fn check_shape(root: &Combinator<'_>) -> BuildResult<Vec<(String, usi
             }
             _ => {}
         }
-        push_fields(&node.inner, depth + 1, &mut work);
+        node.inner
+            .for_each_child(|child| work.push((child, depth + 1)));
     }
     Ok(deps)
 }
