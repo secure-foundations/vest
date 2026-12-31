@@ -1,0 +1,2 @@
+// #71: recursion alone does not introduce a borrow or a lifetime.
+a = { a: a, }

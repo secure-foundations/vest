@@ -1844,10 +1844,7 @@ mod exec_impls {
             let _ = ibuf.len();
             let rest = *ibuf;
 
-            let (n, v) = Star(Fixed::<2>).parse(ibuf)?;
-            broadcast use vest_lib::core::spec::SafeParser::lemma_parse_safe;
-            let rest = ibuf.skip(n);
-            let _ = Eof.parse(&rest)?;
+            let (n, v) = RepeatTillEnd(Fixed::<2>).parse(ibuf)?;
             assert(self.spec_parse(ibuf@) == Some((n as int, v.deep_view())));
             Ok((n, v))
         }
@@ -1859,7 +1856,7 @@ mod exec_impls {
             reveal(<VecOfBytesFmt as SpecByteLen>::byte_len);
             let ghost old_obuf = obuf@;
 
-            Star(Fixed::<2>).serialize_into(v, obuf);
+            RepeatTillEnd(Fixed::<2>).serialize_into(v, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -1868,7 +1865,7 @@ mod exec_impls {
     impl<'i> Prepare<VecOfBytes<'i>> for VecOfBytesFmt {
         fn prepare(&self, v: &VecOfBytes<'i>) -> Result<usize, PreSerializeError> {
             reveal(<VecOfBytesFmt as SpecByteLen>::byte_len);
-            (Star(Fixed::<2>)).prepare(v)
+            (RepeatTillEnd(Fixed::<2>)).prepare(v)
         }
     }
 
@@ -1920,7 +1917,7 @@ mod exec_impls {
             let _ = ibuf.len();
             let rest = *ibuf;
 
-            let (n1, xs) = (AndThen(Tail, Star(AnythingFmt))).parse(&rest)?;
+            let (n1, xs) = (AndThen(Tail, RepeatTillEnd(AnythingFmt))).parse(&rest)?;
             let rest = rest.skip(n1);
             let total_n = n1;
 
@@ -1942,7 +1939,7 @@ mod exec_impls {
 
             let TailVec { xs } = v;
 
-            AndThen(Tail, Star(AnythingFmt)).serialize_into(xs, obuf);
+            AndThen(Tail, RepeatTillEnd(AnythingFmt)).serialize_into(xs, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -1957,7 +1954,7 @@ mod exec_impls {
 
             let TailVec { xs } = v;
 
-            let l1 = (AndThen(Tail, Star(AnythingFmt))).prepare(xs)?;
+            let l1 = (AndThen(Tail, RepeatTillEnd(AnythingFmt))).prepare(xs)?;
             let total_len = l1;
             Ok(total_len)
         }
