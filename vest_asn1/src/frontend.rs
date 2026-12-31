@@ -3,7 +3,7 @@
 pub mod ast;
 mod parser;
 
-pub use parser::{parse, ParseError};
+pub use parser::{parse, parse_with_max_depth, ParseError, DEFAULT_MAX_NESTING_DEPTH};
 
 pub type SchemaModule = ast::Module;
 pub type SchemaValueAssignment = ast::ValueAssignment;

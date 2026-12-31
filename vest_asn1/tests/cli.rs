@@ -148,3 +148,55 @@ fn end_of_options_allows_a_dash_prefixed_filename() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+#[test]
+fn rejects_deeply_nested_sequence_without_stack_overflow() {
+    let dir = TempDir::new();
+    let schema = dir.0.join("deep.asn1");
+    let depth = 10_000;
+    let source = format!(
+        "M DEFINITIONS AUTOMATIC TAGS ::=\nBEGIN\nA ::= {}INTEGER{}\nEND\n",
+        "SEQUENCE { a ".repeat(depth),
+        " }".repeat(depth)
+    );
+    fs::write(&schema, source).unwrap();
+
+    let output = compiler()
+        .args(["--rules", "der"])
+        .arg(&schema)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        stderr.contains("nesting depth exceeds maximum"),
+        "unexpected stderr: {stderr}"
+    );
+}
+
+#[test]
+fn max_depth_flag_controls_nesting_limit() {
+    let dir = TempDir::new();
+    let schema = dir.0.join("nested.asn1");
+    let source =
+        "M DEFINITIONS ::= BEGIN\nOuter ::= SEQUENCE { inner SEQUENCE { leaf INTEGER } }\nEND\n";
+    fs::write(&schema, source).unwrap();
+
+    let too_small = compiler()
+        .args(["--max-depth", "2"])
+        .arg(&schema)
+        .output()
+        .unwrap();
+    assert_eq!(too_small.status.code(), Some(1));
+
+    let enough = compiler()
+        .args(["--max-depth", "3"])
+        .arg(&schema)
+        .output()
+        .unwrap();
+    assert!(
+        enough.status.success(),
+        "{}",
+        String::from_utf8_lossy(&enough.stderr)
+    );
+}

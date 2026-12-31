@@ -377,6 +377,9 @@ impl Lexer {
 }
 
 /// Parser for ASN.1 schemas
+/// Default maximum nesting depth for recursive ASN.1 types and constraints.
+pub const DEFAULT_MAX_NESTING_DEPTH: usize = 64;
+
 #[derive(Clone)]
 pub struct Parser {
     lexer: Lexer,
@@ -385,6 +388,8 @@ pub struct Parser {
     /// declaration.  Starts as `Explicit` (the ASN.1 default when no keyword is present) and is
     /// updated in `parse_module()` after the header is parsed.
     default_tagging: Tagging,
+    depth: usize,
+    max_depth: usize,
 }
 
 impl Parser {
@@ -397,13 +402,32 @@ impl Parser {
     }
 
     pub fn new(input: &str) -> Result<Self> {
+        Self::with_max_depth(input, DEFAULT_MAX_NESTING_DEPTH)
+    }
+
+    pub fn with_max_depth(input: &str, max_depth: usize) -> Result<Self> {
         let mut lexer = Lexer::new(input);
         let current = lexer.next_token()?;
         Ok(Self {
             lexer,
             current,
             default_tagging: Tagging::Explicit,
+            depth: 0,
+            max_depth,
         })
+    }
+
+    fn with_depth<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        if self.depth >= self.max_depth {
+            return Err(self.error(format!(
+                "ASN.1 nesting depth exceeds maximum of {} levels",
+                self.max_depth
+            )));
+        }
+        self.depth += 1;
+        let result = f(self);
+        self.depth -= 1;
+        result
     }
 
     fn advance(&mut self) -> Result<()> {
@@ -610,6 +634,10 @@ impl Parser {
 
     /// Parse a single constraint element (value, range, or parenthesized constraint)
     fn parse_single_constraint(&mut self) -> Result<SubtypeConstraint> {
+        self.with_depth(|parser| parser.parse_single_constraint_inner())
+    }
+
+    fn parse_single_constraint_inner(&mut self) -> Result<SubtypeConstraint> {
         // Check for ALL EXCEPT
         if matches!(self.current, Token::Keyword(ref kw) if kw == "ALL") {
             self.advance()?;
@@ -1418,6 +1446,10 @@ impl Parser {
     }
 
     fn parse_type(&mut self) -> Result<Type> {
+        self.with_depth(|parser| parser.parse_type_inner())
+    }
+
+    fn parse_type_inner(&mut self) -> Result<Type> {
         // Check for tagged type
         if let Token::Symbol(ref sym) = self.current {
             if sym == "[" {
@@ -2051,9 +2083,15 @@ fn resolve_assignment_type<'a>(
     }
 }
 
-/// Parse an ASN.1 module from a string
+/// Parse an ASN.1 module from a string using [`DEFAULT_MAX_NESTING_DEPTH`].
 pub fn parse(input: &str) -> Result<Module> {
     let mut parser = Parser::new(input)?;
+    parser.parse_module()
+}
+
+/// Parse an ASN.1 module from a string with a custom maximum nesting depth.
+pub fn parse_with_max_depth(input: &str, max_depth: usize) -> Result<Module> {
+    let mut parser = Parser::with_max_depth(input, max_depth)?;
     parser.parse_module()
 }
 
@@ -2642,5 +2680,49 @@ END
         } else {
             panic!("Expected Constrained type, got {:?}", def.ty);
         }
+    }
+
+    #[test]
+    fn test_deeply_nested_sequence_returns_error_instead_of_overflow() {
+        let depth = 10_000;
+        let input = format!(
+            "M DEFINITIONS AUTOMATIC TAGS ::=\nBEGIN\nA ::= {}INTEGER{}\nEND",
+            "SEQUENCE { a ".repeat(depth),
+            " }".repeat(depth)
+        );
+        let err = parse(&input).expect_err("deeply nested SEQUENCE should return a parse error");
+        assert!(
+            err.message.contains("nesting depth exceeds maximum"),
+            "unexpected error: {err}"
+        );
+    }
+
+    #[test]
+    fn test_parse_with_max_depth_boundary() {
+        let make_nested = |depth: usize| {
+            format!(
+                "M DEFINITIONS AUTOMATIC TAGS ::=\nBEGIN\nA ::= {}INTEGER{}\nEND",
+                "SEQUENCE { a ".repeat(depth),
+                " }".repeat(depth)
+            )
+        };
+        // Depth 3 means 3 nested SEQUENCE wrappers + 1 leaf INTEGER = 4 parse_type frames.
+        assert!(parse_with_max_depth(&make_nested(3), 4).is_ok());
+        assert!(parse_with_max_depth(&make_nested(3), 3).is_err());
+    }
+
+    #[test]
+    fn test_deeply_nested_constraint_returns_error_instead_of_overflow() {
+        let depth = 10_000;
+        let input = format!(
+            "M DEFINITIONS ::= BEGIN\nA ::= INTEGER ({}1{})\nEND",
+            "(".repeat(depth),
+            ")".repeat(depth)
+        );
+        let err = parse(&input).expect_err("deeply nested constraint should return a parse error");
+        assert!(
+            err.message.contains("nesting depth exceeds maximum"),
+            "unexpected error: {err}"
+        );
     }
 }
