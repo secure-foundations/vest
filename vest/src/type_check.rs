@@ -650,6 +650,7 @@ pub(crate) fn check<'ast>(
     let mut raw_consts: HashMap<&str, &ConstCombinator> = HashMap::new();
     let mut names = HashSet::new();
     let mut generated_types = HashMap::new();
+    let mut generated_bit_symbols = HashMap::new();
     let has_bitfields = ast.iter().any(|defn| {
         matches!(
             defn,
@@ -676,6 +677,13 @@ pub(crate) fn check<'ast>(
                 ));
             }
             let rust = crate::codegen::format_names(&name.name);
+            if BINDING_KEYWORDS.contains(&name.name.as_str()) {
+                return Err(report_error(
+                    source,
+                    name.span,
+                    format!("format name `{name}` is reserved by Rust or Verus"),
+                ));
+            }
             if !rust.exec.starts_with(|c: char| c.is_ascii_alphabetic()) || rust.exec == "Self" {
                 return Err(report_error(
                     source,
@@ -703,7 +711,7 @@ pub(crate) fn check<'ast>(
                 _ => unreachable!(),
             }
             for symbol in generated {
-                if imported_types.contains(symbol.as_str()) {
+                if symbol == "FnSpec" || imported_types.contains(symbol.as_str()) {
                     return Err(report_error(
                         source,
                         name.span,
@@ -718,6 +726,22 @@ pub(crate) fn check<'ast>(
                         name.span,
                         format!("`{name}` and `{previous}` both generate the Rust name `{symbol}`",),
                     ));
+                }
+            }
+            if let Definition::Combinator { combinator, .. } = defn {
+                if let CombinatorInner::Bits(bits) = &combinator.inner {
+                    for field in &bits.fields {
+                        let label = field.label();
+                        for symbol in crate::codegen::bit_field_symbols(&name.name, &label.name) {
+                            if let Some(previous) =
+                                generated_bit_symbols.insert(symbol.clone(), label)
+                            {
+                                return Err(report_error(source, label.span, format!(
+                                    "bit fields `{previous}` and `{label}` both generate the Rust name `{symbol}`"
+                                )));
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1993,6 +2017,29 @@ fn check_array_combinator<'ast>(
     source: (&str, &Source),
 ) -> Result<(), VestError> {
     check_combinator(combinator, param_defns, local_ctx, global_ctx, source)?;
+    // Unlike the value type, framing comes from the left side of a
+    // reparse. A length-delimited input may legitimately reparse as Vec.
+    let mut wire = combinator;
+    let mut visited = HashSet::new();
+    while let CombinatorInner::Invocation(inv) = &wire.inner {
+        if !visited.insert(inv.func.name.as_str()) {
+            break;
+        }
+        let Some(next) = global_ctx.definitions.get(inv.func.name.as_str()) else {
+            break;
+        };
+        wire = next;
+    }
+    if matches!(
+        wire.inner,
+        CombinatorInner::Vec(_) | CombinatorInner::Tail(_)
+    ) {
+        return Err(report_error(
+            source,
+            combinator.span,
+            "array elements must be framed; an unbounded format can consume the rest of the input",
+        ));
+    }
     check_bytes_combinator(len, span, param_defns, local_ctx, global_ctx, source)
 }
 

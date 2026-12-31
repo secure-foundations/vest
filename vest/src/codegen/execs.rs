@@ -11,11 +11,12 @@ use quote::{format_ident, quote};
 
 const SPINOFF_PROVER_THRESHOLD: usize = 16;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Default)]
 struct ExecScaffold {
     use_spinoff_prover: bool,
     is_struct: bool,
     has_structural_mapper: bool,
+    value_binding: Option<String>,
 }
 
 // ============================================================
@@ -46,6 +47,7 @@ impl<'a> Analysis<'a> {
         let exec_ty_str = render_ts(exec_ty);
         let reveal_exec_ty = &info.names.exec;
         let spec_ty = &info.names.spec;
+        let value_binding = scaffold.value_binding.as_deref().unwrap_or("v");
         let structural_ty = if self.defs.iter().any(|definition| {
             matches!(definition, vestir::Definition::EnumDef { name: enum_name, .. } if enum_name == name)
         }) {
@@ -115,8 +117,8 @@ impl<'a> Analysis<'a> {
                     }
                     w.block(
                         format!(
-                            "fn serialize_into(&self, v: &{}, obuf: &mut Output)",
-                            exec_ty_str
+                            "fn serialize_into(&self, {value_binding}: &{}, obuf: &mut Output)",
+                            exec_ty_str,
                         ),
                         |w| {
                             if scaffold.is_struct {
@@ -144,9 +146,9 @@ impl<'a> Analysis<'a> {
                             w.blank_line();
                             emit_serializer(w);
                             w.blank_line();
-                            w.line(
-                                "assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));",
-                            );
+                            w.line(format!(
+                                "assert(obuf@ == old_obuf + self.spec_serialize({value_binding}.deep_view()));"
+                            ));
                         },
                     );
                 },
@@ -163,7 +165,7 @@ impl<'a> Analysis<'a> {
                         w.line("#[verifier::spinoff_prover]");
                     }
                     w.block(
-                        format!("fn prepare(&self, v: &{}) -> Result<usize, PreSerializeError>", exec_ty_str),
+                        format!("fn prepare(&self, {value_binding}: &{}) -> Result<usize, PreSerializeError>", exec_ty_str),
                         |w| {
                             if needs_tail_and_then_lemma {
                                 w.line("broadcast use vest_lib::combinators::bytes::spec::tail_and_then_lemmas;");
@@ -439,6 +441,7 @@ impl<'a> Analysis<'a> {
                 use_spinoff_prover: use_spinoff,
                 is_struct: true,
                 has_structural_mapper: true,
+                ..ExecScaffold::default()
             },
         )
     }
@@ -476,6 +479,9 @@ impl<'a> Analysis<'a> {
         combinator: &EnumCombinator,
         param_defns: &[ParamDefn],
     ) -> String {
+        let value_binding = self
+            .fresh_value_binding(&self.info(name).names.fmt, "v")
+            .to_string();
         self.gen_parser_serializer_prepare(
             name,
             param_defns,
@@ -483,13 +489,14 @@ impl<'a> Analysis<'a> {
                 self.emit_enum_parser_body(w, name, combinator);
             },
             |w| {
-                self.emit_enum_serializer_body(w, name, combinator);
+                self.emit_enum_serializer_body(w, name, combinator, &value_binding);
             },
             |w| {
-                self.emit_enum_prepare_body(w, name, combinator);
+                self.emit_enum_prepare_body(w, name, combinator, &value_binding);
             },
             ExecScaffold {
                 has_structural_mapper: true,
+                value_binding: Some(value_binding.clone()),
                 ..ExecScaffold::default()
             },
         )
@@ -758,32 +765,32 @@ impl<'a> Analysis<'a> {
                                     let fmt_expr = if is_last_opt_or_vec {
                                         match self.ctx.resolve_alias(combinator) {
                                             Combinator::Option(vestir::OptionCombinator(inner)) => {
-                                                let inner_expr = self
-                                                    .render_exec_combinator_expr_impl(
-                                                        inner,
-                                                        param_defns,
-                                                        CodegenMode::Parse,
-                                                        false,
-                                                    );
+                                                let inner_expr = self.render_exec_child_expr(
+                                                    inner,
+                                                    param_defns,
+                                                    CodegenMode::Parse,
+                                                    false,
+                                                );
                                                 quote! { OptionalEnd(#inner_expr) }
                                             }
                                             Combinator::Vec(vestir::VecCombinator::Vec(inner)) => {
-                                                let inner_expr = self
-                                                    .render_exec_combinator_expr_impl(
-                                                        inner,
-                                                        param_defns,
-                                                        CodegenMode::Parse,
-                                                        false,
-                                                    );
+                                                let inner_expr = self.render_exec_child_expr(
+                                                    inner,
+                                                    param_defns,
+                                                    CodegenMode::Parse,
+                                                    false,
+                                                );
                                                 quote! { RepeatTillEnd(#inner_expr) }
                                             }
                                             _ => unreachable!(),
                                         }
                                     } else {
-                                        self.render_exec_combinator_expr_named(
+                                        self.render_struct_field_expr(
                                             combinator,
                                             param_defns,
                                             CodegenMode::Parse,
+                                            true,
+                                            true,
                                         )
                                     };
                                     (quote! { (#fmt_expr).parse(&rest) }, false, Some(fmt_expr))
@@ -864,7 +871,7 @@ impl<'a> Analysis<'a> {
                 let struct_field_names = struct_field_name_strings(&s.0);
                 w.record_destructure_stmt(&exec_ident.to_string(), &struct_field_names, "v");
 
-                for field in &s.0 {
+                for (idx, field) in s.0.iter().enumerate() {
                     match field {
                         StructField::Const { label, combinator } => {
                             let (fmt_expr, _) = self.render_exec_tag_expr(
@@ -895,10 +902,12 @@ impl<'a> Analysis<'a> {
                                 );
                                 w.line(render_ts(quote! { #ser; }));
                             } else {
-                                let fmt_expr = self.render_exec_combinator_expr(
+                                let fmt_expr = self.render_struct_field_expr(
                                     combinator,
                                     param_defns,
                                     CodegenMode::Serialize,
+                                    idx + 1 < s.0.len(),
+                                    false,
                                 );
                                 let fmt_str = render_ts(quote! { #fmt_expr });
                                 let value_expr = self.render_serialize_value_expr(
@@ -974,10 +983,12 @@ impl<'a> Analysis<'a> {
                                     None,
                                 )
                             } else {
-                                let fmt_expr = self.render_exec_combinator_expr_named(
+                                let fmt_expr = self.render_struct_field_expr(
                                     combinator,
                                     param_defns,
                                     CodegenMode::Serialize,
+                                    idx + 1 < s.0.len(),
+                                    true,
                                 );
                                 (
                                     self.render_prepare_value(
@@ -1383,20 +1394,11 @@ impl<'a> Analysis<'a> {
                                                 }));
                                             }
                                             if let EnumCombinator::NonExhaustive { enums, inferred, .. } = ec {
-                                                let disjuncts: Vec<TokenStream> = enums
+                                                let literals: Vec<TokenStream> = enums
                                                     .iter()
-                                                    .map(|variant| {
-                                                        let lit = int_literal(variant.value, inferred);
-                                                        quote! { x != #lit }
-                                                    })
+                                                    .map(|variant| int_literal(variant.value, inferred))
                                                     .collect();
-                                                let guard = if disjuncts.is_empty() {
-                                                    quote! { true }
-                                                } else {
-                                                    let mut it = disjuncts.into_iter();
-                                                    let first = it.next().unwrap();
-                                                    it.fold(first, |acc, item| quote! { #acc && #item })
-                                                };
+                                                let guard = super::common::enum_nonmembership(quote! { x }, &literals);
                                                 w.push_multiline(render_ts(quote! {
                                                     (#ty::Unknown(x), #exec_ident::#variant_ident(v)) if #guard => #prep_expr,
                                                 }));
@@ -1728,7 +1730,13 @@ impl<'a> Analysis<'a> {
         w.line("Ok((n, enum_val))");
     }
 
-    fn emit_enum_serializer_body(&self, w: &mut CodeWriter, name: &str, comb: &EnumCombinator) {
+    fn emit_enum_serializer_body(
+        &self,
+        w: &mut CodeWriter,
+        name: &str,
+        comb: &EnumCombinator,
+        binding: &str,
+    ) {
         let exec_ident = format_ident!("{}", self.info(name).names.exec);
         let (variants, exhaustive, inferred) = enum_parts(comb);
         let prim_expr = self.render_int_combinator_expr(inferred);
@@ -1748,7 +1756,7 @@ impl<'a> Analysis<'a> {
             quote! { #exec_ident::Unknown(x) => x, }
         };
 
-        w.match_block_stmt(Some("tag"), "*v", |w| {
+        w.match_block_stmt(Some("tag"), &format!("*{binding}"), |w| {
             for arm in known_arms {
                 w.line(render_ts(arm));
             }
@@ -1766,7 +1774,13 @@ impl<'a> Analysis<'a> {
         );
     }
 
-    fn emit_enum_prepare_body(&self, w: &mut CodeWriter, name: &str, comb: &EnumCombinator) {
+    fn emit_enum_prepare_body(
+        &self,
+        w: &mut CodeWriter,
+        name: &str,
+        comb: &EnumCombinator,
+        binding: &str,
+    ) {
         let exec_ident = format_ident!("{}", self.info(name).names.exec);
         let (variants, exhaustive, inferred) = enum_parts(comb);
         let prim_expr = self.render_int_combinator_expr(inferred);
@@ -1783,27 +1797,18 @@ impl<'a> Analysis<'a> {
         let default_arm = if exhaustive {
             quote! { _ => return Err(PreSerializeError::not_compliant(ComplianceErrorKind::InvalidTag)), }
         } else {
-            let disjuncts: Vec<TokenStream> = variants
+            let literals: Vec<TokenStream> = variants
                 .iter()
-                .map(|variant| {
-                    let lit = int_literal(variant.value, inferred);
-                    quote! { x != #lit }
-                })
+                .map(|variant| int_literal(variant.value, inferred))
                 .collect();
-            let guard = if disjuncts.is_empty() {
-                quote! { true }
-            } else {
-                let mut it = disjuncts.into_iter();
-                let first = it.next().unwrap();
-                it.fold(first, |acc, item| quote! { #acc && #item })
-            };
+            let guard = super::common::enum_nonmembership(quote! { x }, &literals);
             quote! {
                 #exec_ident::Unknown(x) if #guard => x,
                 _ => return Err(PreSerializeError::not_compliant(ComplianceErrorKind::InvalidTag)),
             }
         };
 
-        w.match_block_stmt(Some("tag"), "*v", |w| {
+        w.match_block_stmt(Some("tag"), &format!("*{binding}"), |w| {
             for arm in known_arms {
                 w.line(render_ts(arm));
             }
@@ -1911,10 +1916,7 @@ impl<'a> Analysis<'a> {
                     });
                 }
                 if rec.is_none()
-                    && matches!(
-                        self.ctx.resolve_alias(combinator),
-                        Combinator::Option(_) | Combinator::Vec(_)
-                    )
+                    && matches!(self.ctx.resolve_alias(combinator), Combinator::Option(_))
                 {
                     w.line("broadcast use vest_lib::core::spec::SafeParser::lemma_parse_safe;");
                     w.line("let rest = ibuf.skip(n);");
@@ -2010,6 +2012,42 @@ pub(crate) enum CodegenMode {
 }
 
 impl<'a> Analysis<'a> {
+    fn render_struct_field_expr(
+        &self,
+        combinator: &Combinator,
+        params: &[ParamDefn],
+        mode: CodegenMode,
+        has_continuation: bool,
+        named: bool,
+    ) -> TokenStream {
+        // The surrounding struct code emits the continuation separately.
+        // This is the same Pair(Star(item), continuation) used by Repeat.
+        if has_continuation && !matches!(combinator, Combinator::AndThen(..)) {
+            if let Combinator::Vec(vestir::VecCombinator::Vec(item)) =
+                self.ctx.resolve_alias(combinator)
+            {
+                let item = self.render_exec_child_expr(item, params, mode, false);
+                return quote! { Star(#item) };
+            }
+        }
+        self.render_exec_combinator_expr_impl(combinator, params, mode, named)
+    }
+
+    fn render_exec_child_expr(
+        &self,
+        combinator: &Combinator,
+        params: &[ParamDefn],
+        mode: CodegenMode,
+        named: bool,
+    ) -> TokenStream {
+        let inner = self.render_exec_combinator_expr_impl(combinator, params, mode, named);
+        if let Some(pred) = self.inline_predicate(combinator) {
+            quote! { Refined(#inner, #pred) }
+        } else {
+            inner
+        }
+    }
+
     /// Build the exec-mode combinator expression for a `Combinator`.
     pub(crate) fn render_exec_combinator_expr(
         &self,
@@ -2066,12 +2104,8 @@ impl<'a> Analysis<'a> {
                 }
             }
             Combinator::Wrap(wrap) => {
-                let mut body_expr = self.render_exec_combinator_expr_impl(
-                    &wrap.combinator,
-                    param_defns,
-                    mode,
-                    false,
-                );
+                let mut body_expr =
+                    self.render_exec_child_expr(&wrap.combinator, param_defns, mode, false);
                 for const_comb in wrap.post.iter() {
                     let (c_fmt, c_val) = self.render_exec_tag_expr(const_comb, param_defns, mode);
                     body_expr = quote! { SuffixTagged(#body_expr, #c_fmt, #c_val) };
@@ -2083,16 +2117,14 @@ impl<'a> Analysis<'a> {
                 body_expr
             }
             Combinator::Vec(vestir::VecCombinator::Vec(inner)) => {
-                let inner_expr =
-                    self.render_exec_combinator_expr_impl(inner, param_defns, mode, false);
-                quote! { Star(#inner_expr) }
+                let inner_expr = self.render_exec_child_expr(inner, param_defns, mode, false);
+                quote! { RepeatTillEnd(#inner_expr) }
             }
             Combinator::Array(vestir::ArrayCombinator {
                 combinator: inner,
                 len,
             }) => {
-                let inner_expr =
-                    self.render_exec_combinator_expr_impl(inner, param_defns, mode, false);
+                let inner_expr = self.render_exec_child_expr(inner, param_defns, mode, false);
                 match self.eval_const_length_expr(len) {
                     Some(n) => {
                         let n_tok = syn_usize(n);
@@ -2126,8 +2158,7 @@ impl<'a> Analysis<'a> {
             Combinator::Empty => quote! { Empty },
             Combinator::Void(s) => quote! { Void(#s) },
             Combinator::Option(vestir::OptionCombinator(inner)) => {
-                let inner_expr =
-                    self.render_exec_combinator_expr_impl(inner, param_defns, mode, false);
+                let inner_expr = self.render_exec_child_expr(inner, param_defns, mode, false);
                 quote! { Opt(#inner_expr) }
             }
             Combinator::Invocation(_) | Combinator::AndThen(_, _) => unreachable!(),
@@ -2154,27 +2185,20 @@ impl<'a> Analysis<'a> {
                         TypeMode::Exec,
                     )
                 };
-                let inner_expr = self.render_exec_combinator_expr_impl(
-                    rhs,
-                    param_defns,
-                    mode,
-                    named_invocations,
-                );
+                let inner_expr = if mode == CodegenMode::Parse {
+                    // ExactLen already checks full consumption. Let it report
+                    // a length mismatch instead of an inner EOF error.
+                    self.render_struct_field_expr(rhs, param_defns, mode, true, named_invocations)
+                } else {
+                    self.render_exec_child_expr(rhs, param_defns, mode, named_invocations)
+                };
                 quote! { ExactLen(#len_expr, #inner_expr) }
             }
             _ => {
-                let lhs_expr = self.render_exec_combinator_expr_impl(
-                    lhs,
-                    param_defns,
-                    mode,
-                    named_invocations,
-                );
-                let rhs_expr = self.render_exec_combinator_expr_impl(
-                    rhs,
-                    param_defns,
-                    mode,
-                    named_invocations,
-                );
+                let lhs_expr =
+                    self.render_exec_child_expr(lhs, param_defns, mode, named_invocations);
+                let rhs_expr =
+                    self.render_exec_child_expr(rhs, param_defns, mode, named_invocations);
                 quote! { AndThen(#lhs_expr, #rhs_expr) }
             }
         }

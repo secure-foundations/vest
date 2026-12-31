@@ -731,7 +731,7 @@ mod exec_impls {
             let BoundedList { byte_len, items } = v;
 
             U32Be.serialize_into(byte_len, obuf);
-            ExactLen(*byte_len, Star(BoundedItemFmt)).serialize_into(items, obuf);
+            ExactLen(*byte_len, RepeatTillEnd(BoundedItemFmt)).serialize_into(items, obuf);
 
             assert(obuf@ == old_obuf + self.spec_serialize(v.deep_view()));
         }
@@ -744,7 +744,7 @@ mod exec_impls {
             reveal(BoundedListSpec::into_structural);
             let BoundedList { byte_len, items } = v;
             let l1 = (U32Be).prepare(byte_len)?;
-            let l2 = (ExactLen(*byte_len, Star(BoundedItemFmt))).prepare(items)?;
+            let l2 = (ExactLen(*byte_len, RepeatTillEnd(BoundedItemFmt))).prepare(items)?;
             let total_len = l1.checked_add(l2).ok_or(PreSerializeError::length_too_large())?;
             Ok(total_len)
         }

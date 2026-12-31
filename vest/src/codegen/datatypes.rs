@@ -324,6 +324,7 @@ impl<'a> Analysis<'a> {
         scc_members: &[String],
     ) -> String {
         let info = self.info(name);
+        let lifetime = info.needs_lifetime.then(|| quote! { <'i> });
         let exec_ident = format_ident!("{}", info.names.exec);
         let spec_ident = format_ident!("{}", info.names.spec);
         let inner_ident = format_ident!("{}", info.names.inner);
@@ -381,7 +382,7 @@ impl<'a> Analysis<'a> {
         render_ts(quote! {
             #[doc = #doc]
             #[derive(Debug, PartialEq, Eq)]
-            pub struct #exec_ident<'i> {
+            pub struct #exec_ident #lifetime {
                 #(#exec_fields,)*
             }
             #[verifier::ext_equal]
@@ -392,7 +393,7 @@ impl<'a> Analysis<'a> {
             pub open spec fn #view_fn(x: &#exec_ident) -> #spec_ident decreases *x, {
                 #spec_ident { #(#deep_view_fields,)* }
             }
-            impl<'i> DeepView for #exec_ident<'i> {
+            impl #lifetime DeepView for #exec_ident #lifetime {
                 type V = #spec_ident;
                 open spec fn deep_view(&self) -> Self::V { #view_fn(self) }
             }
@@ -660,7 +661,9 @@ impl<'a> Analysis<'a> {
         choice_comb: &ChoiceCombinator,
         scc_members: &[String],
     ) -> String {
-        let names = &self.info(name).names;
+        let info = self.info(name);
+        let names = &info.names;
+        let lifetime = info.needs_lifetime.then(|| quote! { <'i> });
         let exec_ident = format_ident!("{}", names.exec);
         let spec_ident = format_ident!("{}", names.spec);
         let inner_ident = format_ident!("{}", names.inner);
@@ -713,7 +716,7 @@ impl<'a> Analysis<'a> {
         render_ts(quote! {
             #[doc = #doc]
             #[derive(Debug, PartialEq, Eq)]
-            pub enum #exec_ident<'i> {
+            pub enum #exec_ident #lifetime {
                 #(#exec_variants,)*
             }
             #[verifier::ext_equal]
@@ -724,7 +727,7 @@ impl<'a> Analysis<'a> {
             pub open spec fn #view_fn(x: &#exec_ident) -> #spec_ident decreases *x, {
                 match x { #(#deep_view_arms)* }
             }
-            impl<'i> DeepView for #exec_ident<'i> {
+            impl #lifetime DeepView for #exec_ident #lifetime {
                 type V = #spec_ident;
                 open spec fn deep_view(&self) -> Self::V { #view_fn(self) }
             }
@@ -797,17 +800,11 @@ impl<'a> Analysis<'a> {
                 quote! { #value => {}, }
             })
             .collect::<Vec<_>>();
-        let valid_terms = variants
+        let literals = variants
             .iter()
-            .map(|variant| {
-                let value = int_literal(variant.value, inferred);
-                quote! { x == #value }
-            })
+            .map(|variant| int_literal(variant.value, inferred))
             .collect::<Vec<_>>();
-        let valid_known = valid_terms
-            .into_iter()
-            .reduce(|left, right| quote! { #left || #right })
-            .unwrap_or_else(|| quote! { false });
+        let valid_known = super::common::enum_membership(quote! { x }, &literals);
         let (from_body, into_body, valid_body, from_into_arms, into_from_body) = if exhaustive {
             (
                 quote! {

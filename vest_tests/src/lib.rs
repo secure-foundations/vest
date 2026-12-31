@@ -12,6 +12,7 @@ pub mod compiler_regressions;
 pub mod elab;
 pub mod enum_constraints;
 pub mod enums;
+pub mod inline_refinements;
 pub mod josh;
 pub mod length_expr;
 pub mod matches;
@@ -23,6 +24,8 @@ pub mod nested_access;
 pub mod nested_bytes;
 pub mod opt;
 pub mod projected_argument_deref;
+#[cfg(test)]
+mod recursive_emission;
 pub mod repeat;
 pub mod stress_depth;
 pub mod stress_dynamic_depth;
@@ -57,6 +60,49 @@ mod compiler_runtime_regressions {
         let mut out = [0];
         OutOfOrderFmt.serialize(&value, &mut out);
         assert_eq!(out, [3]);
+    }
+}
+
+#[cfg(test)]
+mod nested_refinement_regressions {
+    use super::inline_refinements::*;
+    use vest_lib::prelude::*;
+
+    #[test]
+    fn terminator_and_refined_values_agree() {
+        for (input, expected) in [(b"\0tail".as_slice(), 1), (b"hello\0tail".as_slice(), 6)] {
+            let (n, value) = CstringFmt.parse(&input).unwrap();
+            assert_eq!(n, expected);
+            assert_eq!(&*value.data, &input[..n - 1]);
+            assert_eq!(CstringFmt.prepare(&value).unwrap(), n);
+            let mut out = vec![0; n];
+            CstringFmt.serialize(&value, &mut out);
+            assert_eq!(out, &input[..n]);
+        }
+        assert!(CstringFmt.parse(&b"hello".as_slice()).is_err());
+        assert!(CstringFmt
+            .prepare(&Cstring {
+                data: vec![0],
+                null: 0
+            })
+            .is_err());
+    }
+
+    #[test]
+    fn nested_integer_and_enum_checks_are_not_dropped() {
+        assert_eq!(PositivePairFmt.parse(&&[3, 9][..]).unwrap(), (2, [3, 9]));
+        assert!(PositivePairFmt.prepare(&[0, 9]).is_err());
+        assert!(NonzeroBytesFmt.parse(&&[1, 0][..]).is_err());
+        assert!(KindListFmt.prepare(&vec![Kind::B]).is_err());
+        let (n, blocks) = FixedBlocksFmt.parse(&&[1, 2, 3, 4][..]).unwrap();
+        assert_eq!(n, 4);
+        assert_eq!(blocks, [&[1, 2][..], &[3, 4][..]]);
+        assert_eq!(FixedBlocksFmt.prepare(&blocks).unwrap(), 4);
+        assert_eq!(ByteAlignedBitsFmt.parse(&&[24][..]).unwrap().1.tag, Kind::A);
+        assert_eq!(
+            ByteAlignedBitsFmt.parse(&&[3][..]).unwrap().1.tag,
+            Kind::Unknown(3)
+        );
     }
 }
 

@@ -25,28 +25,14 @@ pub fn tarjan_scc(graph: &HashMap<String, Vec<String>>) -> Vec<Vec<String>> {
         sccs: Vec<Vec<String>>,
     }
 
-    fn strongconnect(v: &str, graph: &HashMap<String, Vec<String>>, s: &mut State) {
+    fn discover(v: &str, s: &mut State) {
         s.index.insert(v.to_string(), s.index_counter);
         s.lowlink.insert(v.to_string(), s.index_counter);
         s.index_counter += 1;
         s.stack.push(v.to_string());
         s.on_stack.insert(v.to_string());
-
-        if let Some(neighbors) = graph.get(v) {
-            for w in neighbors {
-                if !s.index.contains_key(w.as_str()) {
-                    strongconnect(w, graph, s);
-                    let ll_w = s.lowlink[w.as_str()];
-                    let ll_v = s.lowlink[v];
-                    s.lowlink.insert(v.to_string(), ll_v.min(ll_w));
-                } else if s.on_stack.contains(w.as_str()) {
-                    let idx_w = s.index[w.as_str()];
-                    let ll_v = s.lowlink[v];
-                    s.lowlink.insert(v.to_string(), ll_v.min(idx_w));
-                }
-            }
-        }
-
+    }
+    fn finish(v: &str, s: &mut State) {
         if s.lowlink[v] == s.index[v] {
             let mut scc = Vec::new();
             loop {
@@ -75,7 +61,28 @@ pub fn tarjan_scc(graph: &HashMap<String, Vec<String>>) -> Vec<Vec<String>> {
     nodes.sort_unstable();
     for v in nodes {
         if !state.index.contains_key(v) {
-            strongconnect(v, graph, &mut state);
+            discover(v, &mut state);
+            let mut work = vec![(v, 0)];
+            while let Some((node, next)) = work.last_mut() {
+                let node = *node;
+                if let Some(child) = graph.get(node).and_then(|neighbors| neighbors.get(*next)) {
+                    *next += 1;
+                    if !state.index.contains_key(child) {
+                        discover(child, &mut state);
+                        work.push((child.as_str(), 0));
+                    } else if state.on_stack.contains(child) {
+                        *state.lowlink.get_mut(node).unwrap() =
+                            state.lowlink[node].min(state.index[child]);
+                    }
+                } else {
+                    work.pop();
+                    finish(node, &mut state);
+                    if let Some((parent, _)) = work.last() {
+                        *state.lowlink.get_mut(*parent).unwrap() =
+                            state.lowlink[*parent].min(state.lowlink[node]);
+                    }
+                }
+            }
         }
     }
 

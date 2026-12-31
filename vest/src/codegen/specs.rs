@@ -184,15 +184,7 @@ impl<'a> Analysis<'a> {
                 })
             }
             EnumCombinator::NonExhaustive { .. } => {
-                let wf_terms = variant_values
-                    .iter()
-                    .map(|value| quote! { x != #value })
-                    .collect::<Vec<_>>();
-                let wf_body = if wf_terms.is_empty() {
-                    quote! { true }
-                } else {
-                    quote! { #(#wf_terms)&&* }
-                };
+                let wf_body = super::common::enum_nonmembership(quote! { x }, &variant_values);
                 render_ts(quote! {
                     #[verifier::allow_in_spec]
                     pub fn #wf_ident(kind: #exec_ident) -> bool
@@ -388,6 +380,7 @@ impl<'a> Analysis<'a> {
         };
         let consistency = self.model_spec_body(name, wrapper_call_args, "consistent");
         let byte_len = self.model_spec_body(name, wrapper_call_args, "byte_len");
+        let v = self.fresh_value_binding(&fmt_ident.to_string(), "v");
 
         render_ts(quote! {
             impl #impl_generics SpecParser for #fmt_ident #type_generics {
@@ -402,7 +395,7 @@ impl<'a> Analysis<'a> {
             impl #impl_generics Consistency for #fmt_ident #type_generics {
                 type Val = #top_value_ty;
 
-                open spec fn consistent(&self, v: Self::Val) -> bool {
+                open spec fn consistent(&self, #v: Self::Val) -> bool {
                     #consistency
                 }
             }
@@ -411,8 +404,8 @@ impl<'a> Analysis<'a> {
                 type SValue = #top_value_ty;
 
                 #opaque
-                open spec fn spec_serialize_dps(&self, v: Self::SValue, obuf: Seq<u8>) -> Seq<u8> {
-                    Self::spec_inner(#(#wrapper_call_args),*).spec_serialize_dps(v, obuf)
+                open spec fn spec_serialize_dps(&self, #v: Self::SValue, obuf: Seq<u8>) -> Seq<u8> {
+                    Self::spec_inner(#(#wrapper_call_args),*).spec_serialize_dps(#v, obuf)
                 }
             }
 
@@ -420,8 +413,8 @@ impl<'a> Analysis<'a> {
                 type SVal = #top_value_ty;
 
                 #opaque
-                open spec fn spec_serialize(&self, v: Self::SVal) -> Seq<u8> {
-                    Self::spec_inner(#(#wrapper_call_args),*).spec_serialize(v)
+                open spec fn spec_serialize(&self, #v: Self::SVal) -> Seq<u8> {
+                    Self::spec_inner(#(#wrapper_call_args),*).spec_serialize(#v)
                 }
             }
 
@@ -429,7 +422,7 @@ impl<'a> Analysis<'a> {
                 type T = #top_value_ty;
 
                 #opaque
-                open spec fn byte_len(&self, v: Self::T) -> nat {
+                open spec fn byte_len(&self, #v: Self::T) -> nat {
                     #byte_len
                 }
             }
@@ -511,7 +504,7 @@ impl<'a> Analysis<'a> {
                     &|name| path_tokens(name),
                     TypeMode::Spec,
                 );
-                let inner = self.render_spec_combinator(rhs);
+                let inner = self.render_child_spec(rhs, &|c| self.render_spec_combinator(c));
                 let inner_ty = &inner.ty;
                 let inner_expr = &inner.expr;
                 RenderedSpec::new(
@@ -522,8 +515,9 @@ impl<'a> Analysis<'a> {
                 )
             }
             _ => {
-                let lhs = self.render_spec_combinator(lhs);
-                let rhs = self.render_spec_combinator(rhs);
+                let render = |c: &Combinator| self.render_spec_combinator(c);
+                let lhs = self.render_child_spec(lhs, &render);
+                let rhs = self.render_child_spec(rhs, &render);
                 let lhs_ty = &lhs.ty;
                 let lhs_expr = &lhs.expr;
                 let rhs_ty = &rhs.ty;
@@ -536,6 +530,34 @@ impl<'a> Analysis<'a> {
                 )
             }
         }
+    }
+
+    fn render_child_spec(
+        &self,
+        child: &Combinator,
+        render: &dyn Fn(&Combinator) -> RenderedSpec,
+    ) -> RenderedSpec {
+        let Some(pred) = self.inline_predicate(child) else {
+            return render(child);
+        };
+        let inner = match child {
+            Combinator::ConstraintInt(c) => RenderedSpec::new(
+                self.render_int_combinator_ty(&c.combinator),
+                self.render_int_combinator_expr(&c.combinator),
+                self.render_int_type(&c.combinator),
+                true,
+            ),
+            Combinator::ConstraintEnum(c) => render(&Combinator::Invocation(c.combinator.clone())),
+            _ => unreachable!(),
+        };
+        let ty = inner.ty;
+        let expr = inner.expr;
+        RenderedSpec::new(
+            quote! { Refined<#ty, #pred> },
+            quote! { Refined(#expr, #pred) },
+            inner.value_ty,
+            true,
+        )
     }
 
     pub(crate) fn render_spec_combinator(&self, combinator: &Combinator) -> RenderedSpec {
@@ -574,7 +596,8 @@ impl<'a> Analysis<'a> {
                 RenderedSpec::new(ty, expr, value_ty, true)
             }
             Combinator::Wrap(wrap) => {
-                let mut body = self.render_spec_combinator(&wrap.combinator);
+                let mut body =
+                    self.render_child_spec(&wrap.combinator, &|c| self.render_spec_combinator(c));
                 for const_comb in wrap.post.iter() {
                     let c = self.render_tag_spec(const_comb);
                     let body_ty = &body.ty;
@@ -603,7 +626,8 @@ impl<'a> Analysis<'a> {
             }
             Combinator::Vec(vec_comb) => match vec_comb {
                 vestir::VecCombinator::Vec(inner) => {
-                    let inner_fmt = self.render_spec_combinator(inner);
+                    let inner_fmt =
+                        self.render_child_spec(inner, &|c| self.render_spec_combinator(c));
                     let inner_ty = &inner_fmt.ty;
                     let inner_expr = &inner_fmt.expr;
                     let inner_value_ty = &inner_fmt.value_ty;
@@ -617,7 +641,8 @@ impl<'a> Analysis<'a> {
                 }
             },
             Combinator::Array(array_comb) => {
-                let inner_fmt = self.render_spec_combinator(&array_comb.combinator);
+                let inner_fmt = self
+                    .render_child_spec(&array_comb.combinator, &|c| self.render_spec_combinator(c));
                 let inner_ty = &inner_fmt.ty;
                 let inner_expr = &inner_fmt.expr;
                 let inner_value_ty = &inner_fmt.value_ty;
@@ -686,7 +711,7 @@ impl<'a> Analysis<'a> {
                 RenderedSpec::new(quote! { Void }, quote! { Void(#s) }, quote! { Never }, true)
             }
             Combinator::Option(opt) => {
-                let inner = self.render_spec_combinator(&opt.0);
+                let inner = self.render_child_spec(&opt.0, &|c| self.render_spec_combinator(c));
                 let inner_ty = &inner.ty;
                 let inner_expr = &inner.expr;
                 let inner_value_ty = &inner.value_ty;
@@ -781,7 +806,7 @@ impl<'a> Analysis<'a> {
 
         match self.ctx.resolve_alias(combinator) {
             Combinator::Option(opt) => {
-                let inner = render_comb(&opt.0);
+                let inner = self.render_child_spec(&opt.0, render_comb);
                 let inner_ty = &inner.ty;
                 let inner_expr = &inner.expr;
                 let inner_value_ty = &inner.value_ty;
@@ -808,7 +833,7 @@ impl<'a> Analysis<'a> {
             }
             Combinator::Vec(vec_comb) => match vec_comb {
                 vestir::VecCombinator::Vec(inner_comb) => {
-                    let inner = render_comb(inner_comb);
+                    let inner = self.render_child_spec(inner_comb, render_comb);
                     let inner_ty = &inner.ty;
                     let inner_expr = &inner.expr;
                     let inner_value_ty = &inner.value_ty;
@@ -937,22 +962,18 @@ impl<'a> Analysis<'a> {
         let layout = self.bits_layout(bits_comb);
         let repr_int = layout.repr_int;
         let repr_ty = self.render_int_type(&repr_int);
-        let format_upper = shouty_snake_case(name);
-
         let mut fields_info = Vec::new();
         for field in &layout.fields {
             let label = field.label.clone();
             let label_ident = format_ident!("{}", label);
-            let field_upper = shouty_snake_case(&label);
             let carrier_ty = self.render_int_type(&field.carrier_ty);
             let logical_width = field.logical_width;
             let carrier_width = field.carrier_ty.carrier_width();
             let mask = field.mask;
             let shift = field.shift as usize;
 
-            let mask_ident = format_ident!("{}_{}_MASK", format_upper, field_upper);
-            let shift_ident = format_ident!("{}_{}_SHIFT", format_upper, field_upper);
-            let max_ident = format_ident!("{}_{}_MAX", format_upper, field_upper);
+            let [mask_ident, shift_ident, max_ident] =
+                super::common::bit_field_symbols(name, &label).map(|name| format_ident!("{name}"));
 
             let max_ty = if logical_width == 8
                 || logical_width == 16
@@ -1929,18 +1950,6 @@ fn parenthesize_looser(term: TokenStream, looser: &[&str]) -> TokenStream {
     } else {
         term
     }
-}
-
-fn shouty_snake_case(s: &str) -> String {
-    let mut shouty = String::new();
-    for c in s.chars() {
-        if c.is_ascii_alphanumeric() {
-            shouty.push(c.to_ascii_uppercase());
-        } else {
-            shouty.push('_');
-        }
-    }
-    shouty
 }
 
 fn bit_mask_literal(mask: u64, int_ty: &vestir::IntCombinator) -> TokenStream {

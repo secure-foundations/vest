@@ -9,8 +9,8 @@ mod specs;
 mod writer;
 
 use crate::vestir::{self, Definition};
-pub(crate) use common::format_names;
 use common::Analysis;
+pub(crate) use common::{bit_field_symbols, format_names};
 use datatypes::ValueTypes;
 use quote::quote;
 use writer::render_ts;
@@ -59,6 +59,11 @@ pub fn code_gen(defs: &[vestir::Definition], ctx: &vestir::GlobalCtx) -> String 
 
     let mut body = CodeWriter::new();
     body.push_multiline(render_section("Data Types", &data_types));
+    let predicates = analysis.inline_predicate_definitions();
+    if !predicates.is_empty() {
+        body.blank_line();
+        body.push_multiline(pretty::format_items(&predicates, 0));
+    }
     body.blank_line();
     if !mappers.is_empty() {
         body.push_multiline(render_section("Structural Mappers", &mappers));
@@ -194,11 +199,16 @@ impl<'a> Analysis<'a> {
                 combinator,
                 param_defns,
             } => {
-                if self.enum_is_bit_sized(combinator) {
-                    self.gen_enum_bit_helpers_section(name, combinator)
+                let bit_only = self.enum_is_bit_sized(combinator);
+                let mut specs = if bit_only {
+                    String::new()
                 } else {
                     self.gen_enum_specs_section(name, combinator, param_defns)
+                };
+                if bit_only || self.enum_used_in_bits(name) {
+                    specs.push_str(&self.gen_enum_bit_helpers_section(name, combinator));
                 }
+                specs
             }
             Definition::BitsDef {
                 name,
@@ -327,9 +337,19 @@ impl<'a> Analysis<'a> {
 /// a conflict when the generator actually uses the imported name.
 pub(crate) fn required_imported_types(has_bitfields: bool) -> impl Iterator<Item = &'static str> {
     // See `prelude` below. Sum is the qualifier of the L and R imports.
-    ["L", "R", "Sum", "Never", "ComplianceErrorKind", "VarInt"]
-        .into_iter()
-        .chain(has_bitfields.then_some("Bits"))
+    [
+        "L",
+        "R",
+        "Sum",
+        "Never",
+        "ComplianceErrorKind",
+        "VarInt",
+        "Vec",
+        "Option",
+        "Result",
+    ]
+    .into_iter()
+    .chain(has_bitfields.then_some("Bits"))
 }
 
 /// Imported tuple/unit constructors cannot be rebound by a generated pattern.

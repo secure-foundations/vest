@@ -58,6 +58,9 @@ pub(crate) struct Analysis<'a> {
     pub(crate) scc_def_indices: Vec<usize>,
     /// Metadata for each recursive SCC, indexed by `scc_of`.
     pub(crate) sccs: Vec<SccInfo>,
+    inline_predicates: std::cell::RefCell<Vec<(TokenStream, TokenStream)>>,
+    predicate_indices: std::cell::RefCell<HashMap<(String, String), usize>>,
+    enum_variant_names: HashMap<String, std::collections::HashSet<&'a str>>,
 }
 
 /// Metadata about one recursive SCC, computed once in `Analysis::new`.
@@ -176,6 +179,17 @@ pub(crate) enum Op {
 }
 
 impl<'a> Analysis<'a> {
+    pub(crate) fn enum_used_in_bits(&self, name: &str) -> bool {
+        self.defs.iter().any(|def| match def {
+            Definition::BitsDef { combinator, .. } => self
+                .bits_layout(combinator)
+                .fields
+                .iter()
+                .any(|field| field.enum_name.as_deref() == Some(name)),
+            _ => false,
+        })
+    }
+
     pub(crate) fn enum_is_bit_sized(&self, enum_comb: &vestir::EnumCombinator) -> bool {
         let inferred = match enum_comb {
             vestir::EnumCombinator::Exhaustive { inferred, .. }
@@ -386,6 +400,25 @@ impl<'a> Analysis<'a> {
             scc_member_of: HashMap::new(),
             scc_def_indices: Vec::new(),
             sccs: Vec::new(),
+            inline_predicates: Default::default(),
+            predicate_indices: Default::default(),
+            enum_variant_names: defs
+                .iter()
+                .filter_map(|def| {
+                    let Definition::EnumDef {
+                        name, combinator, ..
+                    } = def
+                    else {
+                        return None;
+                    };
+                    let (EnumCombinator::Exhaustive { enums, .. }
+                    | EnumCombinator::NonExhaustive { enums, .. }) = combinator;
+                    Some((
+                        format_names(name).fmt,
+                        enums.iter().map(|v| v.name.as_str()).collect(),
+                    ))
+                })
+                .collect(),
         };
         // Pre-assign SCC indices in source (file) order so SCC numbering is stable.
         let mut scc_source_order: std::collections::HashMap<*const RecursiveScc, usize> =
@@ -1692,6 +1725,20 @@ impl<'a> Analysis<'a> {
     }
 }
 
+impl Analysis<'_> {
+    pub(crate) fn fresh_value_binding(&self, format: &str, preferred: &str) -> proc_macro2::Ident {
+        let mut name = preferred.to_owned();
+        while self
+            .enum_variant_names
+            .get(format)
+            .is_some_and(|names| names.contains(name.as_str()))
+        {
+            name.push('_');
+        }
+        format_ident!("{name}")
+    }
+}
+
 pub(crate) fn definition_name(def: &Definition) -> Option<&str> {
     match def {
         Definition::StructDef { name, .. }
@@ -1842,6 +1889,106 @@ pub(crate) fn type_needs_exec_lifetime(ty: &TokenStream) -> bool {
 pub(crate) fn syn_usize(n: usize) -> TokenStream {
     let lit = proc_macro2::Literal::usize_unsuffixed(n);
     quote! { #lit }
+}
+
+pub(crate) fn bit_field_symbols(format: &str, field: &str) -> [String; 3] {
+    let uppercase = |name: &str| {
+        name.chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() {
+                    c.to_ascii_uppercase()
+                } else {
+                    '_'
+                }
+            })
+            .collect::<String>()
+    };
+    let stem = format!("{}_{}", uppercase(format), uppercase(field));
+    ["MASK", "SHIFT", "MAX"].map(|suffix| format!("{stem}_{suffix}"))
+}
+
+impl Analysis<'_> {
+    /// Share one concrete, Copy predicate between spec and exec, rather than
+    /// asking Verus to equate two higher-order repetition parsers.
+    pub(crate) fn inline_predicate(&self, c: &Combinator) -> Option<TokenStream> {
+        let value = quote! { x };
+        let (ty, pred) = match c {
+            Combinator::ConstraintInt(c) => (
+                self.render_int_type(&c.combinator),
+                self.render_int_constraint(c.constraint.as_ref()?, &c.combinator, value),
+            ),
+            Combinator::ConstraintEnum(c) => {
+                let ty = self.render_nominal_type(&c.combinator.func, TypeMode::Exec);
+                let pred = self.render_enum_constraint(&c.constraint, &ty, value);
+                (ty, pred)
+            }
+            _ => return None,
+        };
+        let key = (ty.to_string(), pred.to_string());
+        let mut indices = self.predicate_indices.borrow_mut();
+        let index = *indices.entry(key).or_insert_with(|| {
+            let mut defs = self.inline_predicates.borrow_mut();
+            let index = defs.len();
+            defs.push((ty, pred));
+            index
+        });
+        let id = format_ident!("Predicate{index}");
+        Some(quote! { vest_inline_predicates::#id })
+    }
+
+    pub(crate) fn inline_predicate_definitions(&self) -> String {
+        let defs = self.inline_predicates.borrow();
+        if defs.is_empty() {
+            return String::new();
+        }
+        let predicates = defs.iter().enumerate().map(|(index, (ty, pred))| {
+            let id = format_ident!("Predicate{index}");
+            quote! {
+                #[derive(Clone, Copy)]
+                pub struct #id;
+                impl SpecPred<#ty> for #id {
+                    open spec fn apply(&self, x: #ty) -> bool { #pred }
+                }
+                impl vest_lib::core::exec::fns::Pred<#ty> for #id {
+                    fn test(&self, value: &#ty) -> bool {
+                        let x = *value;
+                        #pred
+                    }
+                }
+            }
+        });
+        quote! {
+            #[doc(hidden)]
+            pub mod vest_inline_predicates {
+                use super::*;
+                #(#predicates)*
+            }
+        }
+        .to_string()
+    }
+}
+
+/// Small predicates stay readable; large ones avoid a left-deep expression
+/// and a quadratic TokenStream fold.
+pub(crate) fn enum_membership(value: TokenStream, cases: &[TokenStream]) -> TokenStream {
+    if cases.is_empty() {
+        quote! { false }
+    } else if cases.len() <= 16 {
+        quote! { #(#value == #cases)||* }
+    } else {
+        quote! { match #value { #(#cases => true,)* _ => false } }
+    }
+}
+
+pub(crate) fn enum_nonmembership(value: TokenStream, cases: &[TokenStream]) -> TokenStream {
+    if cases.is_empty() {
+        quote! { true }
+    } else if cases.len() <= 16 {
+        quote! { #(#value != #cases)&&* }
+    } else {
+        let known = enum_membership(value, cases);
+        quote! { !(#known) }
+    }
 }
 
 pub(crate) fn int_literal(value: i128, combinator: &vestir::IntCombinator) -> TokenStream {

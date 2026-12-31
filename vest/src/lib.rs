@@ -15,6 +15,7 @@ use std::io::Write;
 mod ast;
 pub mod codegen;
 mod elab;
+mod limits;
 mod type_check;
 mod utils;
 mod vestir;
@@ -69,6 +70,7 @@ pub fn compile(file_name: &str, input: String) -> Result<String, Box<dyn Error>>
     println!("🔨 Elaborating the AST...");
     let lifted_definitions =
         elab::elaborate(&mut ast).map_err(|error| report_frontend_error(error, source))?;
+    limits::check_dependencies(&ast).map_err(|error| report_frontend_error(error, source))?;
 
     println!("🔍 Type checking...");
     let checked = type_check::check(&ast, source)?;
