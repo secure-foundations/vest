@@ -1,1 +1,2 @@
 varint_u16_be_lsf = u8
+number = varint_u16be_lsf

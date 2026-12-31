@@ -849,6 +849,7 @@ impl Display for CombinatorInvocation {
 
 #[derive(Debug, Clone)]
 pub struct GlobalCtx {
+    pub uses_varint_u16be_lsf: bool,
     pub combinators: HashSet<CombinatorSig>,
     pub const_combinators: HashSet<ConstCombinatorSig>,
     pub enums: HashMap<String, EnumCombinator>,
@@ -1863,6 +1864,7 @@ pub mod lowering {
                 .collect();
 
             ir::GlobalCtx {
+                uses_varint_u16be_lsf: src.uses_varint_u16be_lsf,
                 combinators,
                 const_combinators,
                 enums,

@@ -66,6 +66,33 @@ pub enum ParamDefn<'i> {
     },
 }
 
+impl<'i> CombinatorInner<'i> {
+    /// Direct format children, excluding constants and the enclosing reparse chain.
+    pub(crate) fn for_each_child<'a>(&'a self, mut visit: impl FnMut(&'a Combinator<'i>)) {
+        match self {
+            Self::Struct(s) => {
+                for field in &s.fields {
+                    if let StructField::Ordinary { combinator, .. }
+                    | StructField::Dependent { combinator, .. } = field
+                    {
+                        visit(combinator);
+                    }
+                }
+            }
+            Self::Choice(c) => match &c.choices {
+                Choices::Enums(bs) => bs.iter().for_each(|(_, b)| visit(b)),
+                Choices::Ints(bs) => bs.iter().for_each(|(_, b)| visit(b)),
+                Choices::Arrays(bs) => bs.iter().for_each(|(_, b)| visit(b)),
+            },
+            Self::Wrap(WrapCombinator { combinator, .. })
+            | Self::Array(ArrayCombinator { combinator, .. })
+            | Self::Vec(VecCombinator::Vec(combinator))
+            | Self::Option(OptionCombinator(combinator)) => visit(combinator),
+            _ => {}
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Combinator<'i> {
     pub inner: CombinatorInner<'i>,

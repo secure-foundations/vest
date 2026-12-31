@@ -10,6 +10,7 @@ use pest::Span;
 
 #[derive(Debug, Clone)]
 pub struct GlobalCtx<'ast> {
+    pub uses_varint_u16be_lsf: bool,
     definitions: HashMap<&'ast str, &'ast Combinator<'ast>>,
     pub combinators: HashMap<&'ast str, CombinatorSig<'ast>>,
     pub const_combinators: HashMap<&'ast str, ConstCombinatorSig<'ast>>,
@@ -487,6 +488,7 @@ const RESERVED_BINDINGS: &[&str] = &[
 fn check_binding_name(
     name: &Identifier,
     what: &str,
+    global_ctx: &GlobalCtx,
     source: (&str, &Source),
 ) -> Result<(), VestError> {
     let numbered = |prefix: char| {
@@ -498,7 +500,9 @@ fn check_binding_name(
         format!("`{}` is not a binding name", name.name)
     } else if BINDING_KEYWORDS.contains(&name.name.as_str()) {
         format!("`{}` is a Rust keyword", name.name)
-    } else if crate::codegen::IMPORTED_PATTERN_NAMES.contains(&name.name.as_str()) {
+    } else if crate::codegen::IMPORTED_PATTERN_NAMES.contains(&name.name.as_str())
+        || (global_ctx.uses_varint_u16be_lsf && name.name == "VarintU16BeLsf")
+    {
         format!("`{name}` conflicts with an imported constructor in the generated Rust")
     } else if RESERVED_BINDINGS.contains(&name.name.as_str()) || numbered('n') || numbered('l') {
         format!("`{}` is reserved for the generated code", name.name)
@@ -630,11 +634,59 @@ fn resolve_const_to_inner<'ast>(
     }
 }
 
+/// Determine imports from the expanded formats, not comments or unused macros.
+fn uses_varint_u16be_lsf(ast: &[Definition]) -> bool {
+    fn is_varint(c: &ConstCombinator) -> bool {
+        matches!(c, ConstCombinator::ConstInt(c) if c.combinator == IntCombinator::VarintU16BeLsf)
+    }
+    fn uses(c: &Combinator) -> bool {
+        inner(&c.inner) || c.and_then.as_deref().is_some_and(uses)
+    }
+    fn inner(c: &CombinatorInner) -> bool {
+        match c {
+            CombinatorInner::ConstraintInt(i) => {
+                return i.combinator == IntCombinator::VarintU16BeLsf
+            }
+            CombinatorInner::Wrap(w) if w.prior.iter().chain(&w.post).any(is_varint) => {
+                return true
+            }
+            CombinatorInner::Struct(s)
+                if s.fields.iter().any(
+                    |f| matches!(f, StructField::Const { combinator, .. } if is_varint(combinator)),
+                ) =>
+            {
+                return true
+            }
+            _ => {}
+        }
+        let mut found = false;
+        c.for_each_child(|child| found |= uses(child));
+        found
+    }
+    ast.iter().any(|def| match def {
+        Definition::Combinator {
+            combinator,
+            param_defns,
+            ..
+        } => {
+            uses(combinator)
+                || param_defns
+                    .iter()
+                    .any(|ParamDefn::Dependent { combinator, .. }| inner(combinator))
+        }
+        Definition::ConstCombinator {
+            const_combinator, ..
+        } => is_varint(const_combinator),
+        _ => false,
+    })
+}
+
 pub(crate) fn check<'ast>(
     ast: &'ast [Definition<'ast>],
     source: (&str, &Source),
 ) -> Result<CheckedProgram<'ast>, VestError> {
     let mut global_ctx = GlobalCtx {
+        uses_varint_u16be_lsf: uses_varint_u16be_lsf(ast),
         definitions: HashMap::new(),
         combinators: HashMap::new(),
         const_combinators: HashMap::new(),
@@ -665,7 +717,8 @@ pub(crate) fn check<'ast>(
         )
     });
     let imported_types: HashSet<_> =
-        crate::codegen::required_imported_types(has_bitfields).collect();
+        crate::codegen::required_imported_types(has_bitfields, global_ctx.uses_varint_u16be_lsf)
+            .collect();
     for defn in ast {
         if let Definition::Combinator { name, .. } | Definition::ConstCombinator { name, .. } = defn
         {
@@ -908,7 +961,7 @@ fn check_defn<'ast>(
                     combinator: param_comb,
                     ..
                 } = param;
-                check_binding_name(param_name, "parameter", source)?;
+                check_binding_name(param_name, "parameter", global_ctx, source)?;
                 let mut dummy_local_ctx = LocalCtx::new();
                 check_combinator_inner(param_comb, &[], &mut dummy_local_ctx, global_ctx, source)?;
             }
@@ -1121,26 +1174,18 @@ fn check_const_int_combinator(
                 return Err(VestError::TypeError);
             }
         }
-        IntCombinator::BtcVarint => {
-            if *value < u64::MIN.into() || *value > u64::MAX.into() {
-                report_const_int_error!(format!(
-                    "Value {} is out of range for btc_varint (expected 0 to 18446744073709551615)",
-                    value
-                ));
-                return Err(VestError::TypeError);
-            }
-        }
-        IntCombinator::ULEB128 => {
+        int @ (IntCombinator::BtcVarint
+        | IntCombinator::ULEB128
+        | IntCombinator::VarintU16BeLsf) => {
             if *value < 0 || *value > u64::MAX.into() {
-                report_const_int_error!(format!("Value {} is out of range for uleb128", value));
-                return Err(VestError::TypeError);
-            }
-        }
-        IntCombinator::VarintU16BeLsf => {
-            if *value < 0 || *value > u64::MAX.into() {
+                let name = match int {
+                    IntCombinator::BtcVarint => "btc_varint",
+                    IntCombinator::ULEB128 => "uleb128",
+                    _ => "varint_u16be_lsf",
+                };
                 report_const_int_error!(format!(
-                    "Value {} is out of range for varint_u16be_lsf (expected 0 to 18446744073709551615)",
-                    value
+                    "Value {value} is out of range for {name} (expected 0 to {})",
+                    u64::MAX
                 ));
                 return Err(VestError::TypeError);
             }
@@ -2965,7 +3010,7 @@ fn check_struct_combinator<'ast>(
         let (StructField::Dependent { label, .. }
         | StructField::Const { label, .. }
         | StructField::Ordinary { label, .. }) = field;
-        check_binding_name(label, "field", source)?;
+        check_binding_name(label, "field", global_ctx, source)?;
         match field {
             StructField::Dependent {
                 label,
@@ -3068,7 +3113,7 @@ fn check_bits_combinator<'ast>(
 
     for field in &bits_comb.fields {
         let label = field.label();
-        check_binding_name(label, "field", source)?;
+        check_binding_name(label, "field", global_ctx, source)?;
         // A bits format's code also binds its byte count `n`, and calls helpers
         // named after the format and its enum members.
         let definition = local_ctx.definition;
