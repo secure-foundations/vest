@@ -7,10 +7,10 @@ use crate::asn1::{
     ASN1Fmt, Any, AnyFmt, AnySpec, BitString, BitStringFmt, BitStringSpec, BmpStringFmt,
     BmpStringSpec, BoolFmt, DefaultedFmt, EnumeratedFmt, GeneralizedTime, GeneralizedTimeFmt,
     GeneralizedTimeSpec, Ia5String, Ia5StringFmt, Ia5StringSpec, ImplicitlyTaggedFmt, Integer,
-    Integer16Fmt, Integer8Fmt, IntegerFmt, LengthFmt, ObjectIdentifierFmt, ObjectIdentifierSpec,
-    PrintableString, PrintableStringFmt, PrintableStringSpec, Real, RealFmt, Retaggable, SetOfFmt,
-    Tag, TagFmt, TeletexString, TeletexStringFmt, TeletexStringSpec, UniversalStringFmt, UtcTime,
-    UtcTimeFmt, Utf8StringFmt,
+    Integer16Fmt, Integer8Fmt, IntegerFmt, LengthFmt, ObjectIdentifierFmt, ObjectIdentifierRef,
+    ObjectIdentifierRefFmt, ObjectIdentifierSpec, PrintableString, PrintableStringFmt,
+    PrintableStringSpec, Real, RealFmt, Retaggable, SetOfFmt, Tag, TagFmt, TeletexString,
+    TeletexStringFmt, TeletexStringSpec, UniversalStringFmt, UtcTime, UtcTimeFmt, Utf8StringFmt,
 };
 #[cfg(feature = "alloc")]
 use crate::asn1::{BmpString, ObjectIdentifier, UniversalString};
@@ -2158,6 +2158,41 @@ impl DerOrd<UniversalString> for UniversalStringFmt {
             } else {
                 state.octet_index += 1;
             }
+            Some(byte)
+        }
+    }
+}
+
+impl DerState for ObjectIdentifierRefFmt {
+    type State = BytesDerState;
+}
+
+impl<'a> DerOrd<ObjectIdentifierRef<'a>> for ObjectIdentifierRefFmt {
+    proof fn lemma_der_serialize_len(&self, value: ObjectIdentifierSpec) {
+        self.lemma_serialize_len(value);
+    }
+
+    open spec fn der_remaining(&self, value: ObjectIdentifierSpec, state: BytesDerState) -> Seq<
+        u8,
+    > {
+        self.spec_serialize(value)[state.pos..]
+    }
+
+    open spec fn der_state_valid(&self, value: ObjectIdentifierSpec, state: BytesDerState) -> bool {
+        state.pos <= self.spec_serialize(value).len()
+    }
+
+    fn der_start(&self, oid: &ObjectIdentifierRef<'a>) -> BytesDerState {
+        Tail.der_start(oid.contents())
+    }
+
+    fn der_next(&self, oid: &ObjectIdentifierRef<'a>, state: &mut BytesDerState) -> Option<u8> {
+        let bytes = oid.contents();
+        if state.pos == bytes.len() {
+            None
+        } else {
+            let byte = bytes[state.pos];
+            state.pos += 1;
             Some(byte)
         }
     }

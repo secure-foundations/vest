@@ -3,7 +3,8 @@
 //! The first two arcs are represented on the wire by the single subidentifier
 //! `40 * first + second`.  Importantly, that subidentifier is itself encoded using
 //! the same minimal base-128 form as every later arc; it is not restricted to one
-//! octet.
+//! octet. Vest accepts up to nine base-128 octets per subidentifier (at most `2^63 - 1`),
+//! including the combined first two arcs.
 use crate::combinators::{
     mapped::spec::{LosslessMapper, LossyMapper, SpecMapper}, Mapped, Pair, RepeatTillEnd, Star,
 };
@@ -502,10 +503,19 @@ pub open spec fn object_identifier_contents_wf(contents: Seq<u8>) -> bool {
     ObjectIdentifierFmt.spec_parse(contents) matches Some((n, _)) && n == contents.len()
 }
 
-/// Executable OBJECT IDENTIFIER value that borrows its contents octets.
+/// A validated OBJECT IDENTIFIER borrowed from the input, without its tag or length.
 ///
-/// The arcs are not decoded: the value is the validated encoding itself, so equality is a
-/// byte comparison and a known OID can be matched against [`Self::contents`].
+/// Use this to compare OIDs without allocating. With `alloc`, use `ObjectIdentifier`
+/// instead if you need the individual arcs or want to keep the OID after dropping the input.
+///
+/// ```
+/// use vest_lib::asn1::der::OBJECT_IDENTIFIER_REF;
+/// use vest_lib::core::exec::Parser;
+///
+/// let input: &[u8] = &[0x06, 0x03, 0x2a, 0x86, 0x48];
+/// let (_, oid) = OBJECT_IDENTIFIER_REF.parse(&input).unwrap();
+/// assert_eq!(oid.contents(), &[0x2a, 0x86, 0x48]); // 1.2.840
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ObjectIdentifierRef<'a> {
     contents: &'a [u8],
@@ -550,33 +560,16 @@ impl<'a> ObjectIdentifierRef<'a> {
     {
         proof {
             use_type_invariant(self);
-            lemma_object_identifier_contents_serialize(self.contents@);
+            ObjectIdentifierFmt.theorem_parse_serialize_roundtrip(self.contents@);
+            ObjectIdentifierFmt.lemma_parse_sound_value(self.contents@);
+            ObjectIdentifierFmt.lemma_parse_strict_consumption(self.contents@);
+            assert(self.contents@[0..self.contents@.len()] == self.contents@);
         }
         self.contents
     }
 }
 
-/// Valid contents octets are the serialization of the value they parse to.
-proof fn lemma_object_identifier_contents_serialize(contents: Seq<u8>)
-    requires
-        object_identifier_contents_wf(contents),
-    ensures
-        ObjectIdentifierFmt.spec_serialize((ObjectIdentifierFmt.spec_parse(contents)->0).1)
-            == contents,
-        ObjectIdentifierFmt.byte_len((ObjectIdentifierFmt.spec_parse(contents)->0).1)
-            == contents.len(),
-        ObjectIdentifierFmt.consistent((ObjectIdentifierFmt.spec_parse(contents)->0).1),
-{
-    let v = (ObjectIdentifierFmt.spec_parse(contents)->0).1;
-    ObjectIdentifierFmt.theorem_parse_serialize_roundtrip(contents);
-    assert(contents[0..contents.len() as int] == contents);
-    ObjectIdentifierFmt.lemma_serialize_len(v);
-    ObjectIdentifierFmt.lemma_parse_sound_value(contents);
-}
-
-/// Checks that `ibuf` is exactly one OBJECT IDENTIFIER contents encoding, without decoding
-/// the arcs.
-#[verifier::loop_isolation(false)]
+/// Validate the combined first subidentifier and all remaining arcs without storing them.
 fn validate_object_identifier_contents(ibuf: &[u8]) -> (r: Result<(), ParseError>)
     ensures
         r is Ok <==> object_identifier_contents_wf(ibuf@),
@@ -584,46 +577,30 @@ fn validate_object_identifier_contents(ibuf: &[u8]) -> (r: Result<(), ParseError
 {
     let ghost star = Star(Base128Fmt::<true>);
     reveal(<Star<_> as SpecParser>::spec_parse);
-    broadcast use vstd::seq_lib::lemma_seq_skip_nothing;
 
-    let (n0, _) = Base128Fmt::<true>.parse(&ibuf)?;
+    let (n, _) = Base128Fmt::<true>.parse(&ibuf)?;
     proof {
         Base128Fmt::<true>.lemma_parse_safe(ibuf@);
     }
-    let rest0 = ibuf.skip(n0);
-    let mut rest = rest0;
-    let ghost mut consumed: int = 0;
-
-    while rest.len() > 0
+    let mut rest = ibuf.skip(n);
+    proof {
+        star.lemma_parse_safe(rest@);
+        assert(rest@[star.parse_rec(rest@).0..].len() == rest@.len() - star.parse_rec(rest@).0);
+    }
+    // Star stops at the first invalid arc. An OID must consume the entire contents.
+    while !rest.is_empty()
         invariant
-            0 <= consumed,
-            consumed + rest@.len() == rest0@.len(),
-            rest@ == rest0@.skip(consumed),
-            star.parse_rec(rest0@).0 == consumed + star.parse_rec(rest@).0,
+            (ObjectIdentifierFmt.spec_parse(ibuf@) is Some) <==> star.parse_rec(rest@).0
+                == rest@.len(),
+            ObjectIdentifierFmt.spec_parse(ibuf@) matches Some((m, _)) ==> m == ibuf@.len(),
         decreases rest@.len(),
     {
-        match Base128Fmt::<true>.parse(&rest) {
-            Ok((n, _)) => {
-                proof {
-                    Base128Fmt::<true>.lemma_parse_safe(rest@);
-                    Base128Fmt::<true>.lemma_productive(rest@);
-                    assert(rest@.skip(n as int) == rest0@.skip(consumed + n));
-                }
-                rest = rest.skip(n);
-                proof {
-                    consumed = consumed + n;
-                }
-            },
-            Err(e) => {
-                proof {
-                    assert(rest0@.skip(star.parse_rec(rest0@).0).len() > 0);
-                }
-                return Err(e);
-            },
+        let (n, _) = Base128Fmt::<true>.parse(&rest)?;
+        proof {
+            Base128Fmt::<true>.lemma_parse_safe(rest@);
+            Base128Fmt::<true>.lemma_productive(rest@);
         }
-    }
-    proof {
-        assert(rest0@.skip(star.parse_rec(rest0@).0).len() == 0);
+        rest = rest.skip(n);
     }
     Ok(())
 }
@@ -638,11 +615,7 @@ impl<'a> Parser<&'a [u8]> for ObjectIdentifierRefFmt {
 
     fn parse(&self, ibuf: &&'a [u8]) -> PResult<Self::PT> {
         validate_object_identifier_contents(*ibuf)?;
-        let n = ibuf.len();
-        proof {
-            assert(ibuf@ == ibuf@.subrange(0, n as int));
-        }
-        Ok((n, ObjectIdentifierRef { contents: *ibuf }))
+        Ok((ibuf.len(), ObjectIdentifierRef { contents: *ibuf }))
     }
 }
 
@@ -676,7 +649,12 @@ mod tests {
         // 1.2.840
         (&[0x06, 0x03, 0x2a, 0x86, 0x48], true),
         // 1.2.840.113549.1.1.11 (sha256WithRSAEncryption)
-        (&[0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b], true),
+        (
+            &[
+                0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b,
+            ],
+            true,
+        ),
         // 0.0
         (&[0x06, 0x01, 0x00], true),
         // 2.999.3
@@ -689,8 +667,19 @@ mod tests {
         (&[0x06, 0x02, 0x2a, 0x86], false),
         // non-minimal later arc
         (&[0x06, 0x03, 0x2a, 0x80, 0x01], false),
-        // arc exceeds u64
-        (&[0x06, 0x0b, 0x2a, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f], false),
+        // Largest supported subidentifier (2^63 - 1), then the first requiring ten octets.
+        (
+            &[
+                0x06, 9, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f,
+            ],
+            true,
+        ),
+        (
+            &[
+                0x06, 11, 0x2a, 0x81, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0,
+            ],
+            false,
+        ),
     ];
 
     #[test]
@@ -704,16 +693,51 @@ mod tests {
                     assert!(valid, "{input:02x?}");
                     assert_eq!(n, input.len());
                     assert_eq!(oid.contents(), contents);
+                    assert!(core::ptr::eq(oid.contents(), contents));
                     assert_eq!(Some(oid), wrapped);
 
                     let mut buf = [0u8; 16];
                     let out = &mut buf[..OBJECT_IDENTIFIER_REF.prepare(&oid).unwrap()];
                     OBJECT_IDENTIFIER_REF.serialize(&oid, out);
                     assert_eq!(out, input);
-                },
+                }
                 Err(_) => assert!(!valid, "{input:02x?}"),
             }
         }
+    }
+
+    #[test]
+    fn borrowed_ber_oid_preserves_contents_not_framing() {
+        use crate::asn1::ber;
+        // Non-minimal BER length followed by a separate NULL.
+        let input: &[u8] = &[0x06, 0x81, 3, 0x2a, 0x86, 0x48, 0x05, 0];
+        assert!(OBJECT_IDENTIFIER_REF.parse(&input).is_err());
+        let (n, oid) = ber::OBJECT_IDENTIFIER_REF.parse(&input).unwrap();
+        assert_eq!(&input[n..], &[0x05, 0]);
+        assert!(core::ptr::eq(oid.contents(), &input[3..n]));
+        let mut out = [0; 5];
+        assert_eq!(ber::OBJECT_IDENTIFIER_REF.prepare(&oid), Ok(out.len()));
+        ber::OBJECT_IDENTIFIER_REF.serialize(&oid, &mut out);
+        assert_eq!(out, [0x06, 3, 0x2a, 0x86, 0x48]);
+    }
+
+    #[cfg(feature = "alloc")]
+    #[test]
+    fn borrowed_oids_in_der_set_of() {
+        use crate::asn1::der::SET_OF;
+        let fmt = SET_OF(OBJECT_IDENTIFIER_REF);
+        // Length sorts before contents; equal-length OIDs compare by contents.
+        let input = [0x31, 11, 6, 1, 42, 6, 2, 0, 1, 6, 2, 0, 2];
+        let (n, mut values) = fmt.parse(&&input[..]).unwrap();
+        assert_eq!(n, input.len());
+        assert_eq!(fmt.prepare(&values), Ok(input.len()));
+        let mut out = [0; 13];
+        fmt.serialize(&values, &mut out);
+        assert_eq!(out, input);
+        values.swap(1, 2);
+        assert!(fmt.prepare(&values).is_err());
+        out.swap(8, 12);
+        assert!(fmt.parse(&&out[..]).is_err());
     }
 
     #[cfg(feature = "alloc")]
@@ -721,11 +745,15 @@ mod tests {
     fn oid_ref_agrees_with_oid() {
         use crate::asn1::der::OBJECT_IDENTIFIER;
         for &(input, _) in CASES {
-            assert_eq!(
-                OBJECT_IDENTIFIER.parse(&input).map(|(n, _)| n).ok(),
-                OBJECT_IDENTIFIER_REF.parse(&input).map(|(n, _)| n).ok(),
-                "{input:02x?}",
-            );
+            let owned = OBJECT_IDENTIFIER.parse(&input);
+            let borrowed = OBJECT_IDENTIFIER_REF.parse(&input);
+            assert_eq!(owned.is_ok(), borrowed.is_ok(), "{input:02x?}");
+            if let (Ok((n, value)), Ok((m, oid))) = (owned, borrowed) {
+                assert_eq!(n, m);
+                let mut out = vec![0; OBJECT_IDENTIFIER.prepare(&value).unwrap()];
+                OBJECT_IDENTIFIER.serialize(&value, &mut out);
+                assert_eq!(&out[2..], oid.contents());
+            }
         }
     }
 
