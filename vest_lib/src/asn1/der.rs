@@ -11,8 +11,8 @@ pub use super::modifiers::{
 use super::{
     ASN1Fmt, AnyFmt, BitStringFmt, BmpStringFmt, BoolFmt, Class, EnumeratedFmt, GeneralizedTimeFmt,
     Ia5StringFmt, Integer16Fmt, Integer8Fmt, IntegerFmt, NullFmt, NumericStringFmt,
-    ObjectIdentifierFmt, OctetStringFmt, PrintableStringFmt, RealFmt, SetOfFmt, TagFmt,
-    TeletexStringFmt, UniversalStringFmt, UtcTimeFmt, Utf8StringFmt, DER,
+    ObjectIdentifierFmt, ObjectIdentifierRefFmt, OctetStringFmt, PrintableStringFmt, RealFmt,
+    SetOfFmt, TagFmt, TeletexStringFmt, UniversalStringFmt, UtcTimeFmt, Utf8StringFmt, DER,
 };
 use crate::core::{proof::*, spec::*};
 use vstd::prelude::*;
@@ -35,6 +35,8 @@ pub type EnumeratedTlvFmt = ASN1Fmt<EnumeratedFmt, DER>;
 pub type Enumerated16TlvFmt = ASN1Fmt<Integer16Fmt, DER>;
 
 pub type ObjectIdentifierTlvFmt = ASN1Fmt<ObjectIdentifierFmt, DER>;
+
+pub type ObjectIdentifierRefTlvFmt = ASN1Fmt<ObjectIdentifierRefFmt, DER>;
 
 pub type RealTlvFmt = ASN1Fmt<RealFmt<DER>, DER>;
 
@@ -96,6 +98,12 @@ pub const ENUMERATED16: Enumerated16TlvFmt = ASN1Fmt(TagFmt::ENUMERATED, Integer
 pub const OBJECT_IDENTIFIER: ObjectIdentifierTlvFmt = ASN1Fmt(
     TagFmt::OBJECT_IDENTIFIER,
     ObjectIdentifierFmt,
+);
+
+/// OBJECT IDENTIFIER with a borrowed [`ObjectIdentifierRef`](super::ObjectIdentifierRef) value.
+pub const OBJECT_IDENTIFIER_REF: ObjectIdentifierRefTlvFmt = ASN1Fmt(
+    TagFmt::OBJECT_IDENTIFIER,
+    ObjectIdentifierRefFmt,
 );
 
 pub const REAL: RealTlvFmt = ASN1Fmt(TagFmt::REAL, RealFmt::<DER>);
