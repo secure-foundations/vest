@@ -36,7 +36,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a99bb173.js";
+            window.path_to_searchindex_js = "../searchindex-f54c98f8.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-ec169036.js"></script>
@@ -298,7 +298,10 @@ under DER, and only when the schema already lists the fields in canonical order.
 strings borrow from the input. BER strings may arrive fragmented across constructed
 encodings and are flattened into owned values, which is why BER modules need the
 <code>alloc</code> feature where the equivalent DER module may not. <code>BMPString</code> and
-<code>UniversalString</code> are always owned, since their wire form is not UTF-8.</p>
+<code>UniversalString</code> are always owned, since their wire form is not UTF-8.
+<code>OBJECT IDENTIFIER</code> values decode to an owned <code>ObjectIdentifier</code> by default;
+<code>--borrow-oids</code> emits the borrowed <code>ObjectIdentifierRef</code> instead, under both
+DER and BER.</p>
 <p><strong>High tag numbers and disjointness.</strong> <code>CHOICE</code>, <code>OPTIONAL</code>, and <code>DEFAULT</code> need
 alternatives/adjacent fields to be provably disjoint. The generated proof covers
 the 256 possible leading identifier octets: tags 0 through 30 are exact, but all

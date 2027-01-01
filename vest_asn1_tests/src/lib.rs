@@ -4,6 +4,8 @@
 pub mod generated;
 #[cfg(feature = "fixtures")]
 pub mod generated_ber;
+#[cfg(feature = "fixtures")]
+pub mod generated_borrowed_oids;
 #[cfg(feature = "cms")]
 pub mod generated_cms;
 #[cfg(feature = "fixtures")]

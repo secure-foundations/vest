@@ -40,3 +40,17 @@ definition may contain a DER child because a DER encoding is valid BER. However,
 a DER definition cannot depend on a BER definition without violating DER
 canonicality. Conflicting transitive overrides are rejected and require an
 explicit rule boundary.
+
+## Borrowed object identifiers
+
+By default every `OBJECT IDENTIFIER` parses to an owned
+`vest_lib::asn1::ObjectIdentifier`, which decodes the arcs into a `Vec`.
+`--borrow-oids` emits `ObjectIdentifierRef<'a>` instead, which borrows the
+validated contents octets from the input and does not allocate. It has the
+same `ObjectIdentifierSpec` specification, so proofs about the generated
+formats are unchanged. Every type that contains an OID then takes a lifetime
+parameter.
+
+```console
+vest_asn1 --borrow-oids schema.asn1 -o generated.rs
+```

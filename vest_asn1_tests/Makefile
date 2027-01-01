@@ -2,6 +2,8 @@
 
 generate:
 	cargo run --locked --manifest-path ../Cargo.toml -p vest_asn1 -- ../vest_asn1/tests/fixtures/fixture.asn1 -o src/generated.rs
+	cargo run --locked --manifest-path ../Cargo.toml -p vest_asn1 -- --borrow-oids \
+		../vest_asn1/tests/fixtures/fixture.asn1 -o src/generated_borrowed_oids.rs
 	cargo run --locked --manifest-path ../Cargo.toml -p vest_asn1 -- --rules ber ../vest_asn1/tests/fixtures/fixture_ber.asn1 -o src/generated_ber.rs
 	cargo run --locked --manifest-path ../Cargo.toml -p vest_asn1 -- --rules ber \
 		--der-definition Shared \

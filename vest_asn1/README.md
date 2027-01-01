@@ -31,6 +31,10 @@ vest_asn1 --rules ber \
   schema.asn1 -o generated_mixed.rs
 ```
 
+`--borrow-oids` parses `OBJECT IDENTIFIER`s to borrowed
+`vest_lib::asn1::ObjectIdentifierRef` values instead of allocating
+`ObjectIdentifier`s.
+
 ## Documentation
 
 - [ASN.1 frontend guide](https://secure-foundations.github.io/vest/guide/asn1/)
