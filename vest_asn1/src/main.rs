@@ -43,6 +43,11 @@ struct Args {
     /// Use BER for NAME and its transitive dependencies (repeatable)
     #[arg(long, value_name = "NAME")]
     ber_definition: Vec<String>,
+
+    /// Parse OBJECT IDENTIFIERs to borrowed ObjectIdentifierRef values instead of
+    /// allocating ObjectIdentifier values
+    #[arg(long)]
+    borrow_oids: bool,
 }
 
 fn main() {
@@ -71,6 +76,7 @@ fn run(args: Args) -> Result<(), Box<dyn Error>> {
         .map_err(|error| format!("{}: {error}", args.input.display()))?;
     let options = CodegenOptions {
         encoding_rules: args.rules.into(),
+        borrow_oids: args.borrow_oids,
     };
     let generated = vest_asn1::compile_with_rule_overrides(&source, options, &definition_rules)?;
     if let Some(output) = args.output {

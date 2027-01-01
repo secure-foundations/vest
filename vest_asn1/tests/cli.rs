@@ -41,6 +41,8 @@ fn help_and_version_do_not_require_a_schema() {
     assert!(String::from_utf8(help.stdout)
         .unwrap()
         .contains("--der-definition"));
+    let help = String::from_utf8(compiler().arg("--help").output().unwrap().stdout).unwrap();
+    assert!(help.contains("--borrow-oids"), "{help}");
     let version = compiler().arg("--version").output().unwrap();
     assert!(version.status.success());
     assert_eq!(

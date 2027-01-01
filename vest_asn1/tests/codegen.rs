@@ -9,6 +9,7 @@ fn compile_ber(source: &str) -> Result<String, Error> {
         source,
         CodegenOptions {
             encoding_rules: EncodingRules::Ber,
+            ..CodegenOptions::default()
         },
     )
 }
@@ -109,6 +110,7 @@ fn nominal_kinds_describe_tag_forms_and_start_domains() {
             source,
             CodegenOptions {
                 encoding_rules: rule,
+                ..CodegenOptions::default()
             },
         )
         .unwrap();
@@ -299,6 +301,50 @@ END
     assert!(generated.contains("pub type Name = vest_lib::asn1::BmpString;"));
     assert!(generated.contains("pub struct Container {"));
     assert!(!generated.contains("pub struct Container<'a>"));
+}
+
+#[test]
+fn borrow_oids_parses_to_borrowed_refs_that_carry_lifetimes() {
+    let source = r#"
+OidValues DEFINITIONS ::= BEGIN
+    Id ::= OBJECT IDENTIFIER
+    Container ::= SEQUENCE { id Id, other OBJECT IDENTIFIER }
+    Canonical ::= SEQUENCE { id OBJECT IDENTIFIER }
+    Outer ::= SEQUENCE { canonical Canonical }
+END
+"#;
+    let owned = compile(source).unwrap();
+    assert!(owned.contains("pub type Id = vest_lib::asn1::ObjectIdentifier;"));
+    assert!(owned.contains("pub struct Container {"));
+    assert!(!owned.contains("OBJECT_IDENTIFIER_REF"));
+
+    for rules in [EncodingRules::Der, EncodingRules::Ber] {
+        let borrowed = compile_with_options(
+            source,
+            CodegenOptions {
+                encoding_rules: rules,
+                borrow_oids: true,
+            },
+        )
+        .unwrap();
+        assert!(borrowed.contains("pub type Id<'a> = vest_lib::asn1::ObjectIdentifierRef<'a>;"));
+        assert!(borrowed.contains("pub struct Container<'a> {"));
+        assert!(borrowed.contains("OBJECT_IDENTIFIER_REF"));
+        assert!(!borrowed.contains("vest_lib::asn1::ObjectIdentifier;"));
+    }
+
+    let overrides = BTreeMap::from([("Canonical".to_string(), EncodingRules::Der)]);
+    let mixed = compile_with_rule_overrides(
+        source,
+        CodegenOptions {
+            encoding_rules: EncodingRules::Ber,
+            borrow_oids: true,
+        },
+        &overrides,
+    )
+    .unwrap();
+    assert!(mixed.contains("vest_lib::asn1::der::ObjectIdentifierRefTlvFmt"));
+    assert!(mixed.contains("vest_lib::asn1::ber::ObjectIdentifierRefTlvFmt"));
 }
 
 #[test]
@@ -510,6 +556,7 @@ fn emits_set_of_for_der_and_ber() {
         schema,
         CodegenOptions {
             encoding_rules: EncodingRules::Ber,
+            ..CodegenOptions::default()
         },
     )
     .unwrap();
@@ -603,6 +650,7 @@ fn mixed_rules_assign_one_transitive_rule_per_definition() {
         include_str!("fixtures/fixture_mixed.asn1"),
         CodegenOptions {
             encoding_rules: EncodingRules::Ber,
+            ..CodegenOptions::default()
         },
         &overrides,
     )
@@ -639,6 +687,7 @@ fn rejects_conflicting_transitive_rule_overrides() {
          END",
         CodegenOptions {
             encoding_rules: EncodingRules::Ber,
+            ..CodegenOptions::default()
         },
         &overrides,
     )
@@ -660,6 +709,7 @@ fn rejects_der_parent_with_explicit_ber_child() {
          END",
         CodegenOptions {
             encoding_rules: EncodingRules::Der,
+            ..CodegenOptions::default()
         },
         &overrides,
     )
@@ -783,6 +833,7 @@ fn generates_the_curated_cms_module_with_ber_and_canonical_der_substructures() {
         include_str!("../rfcs/CMS-RFC5652-Curated.asn1"),
         CodegenOptions {
             encoding_rules: EncodingRules::Ber,
+            ..CodegenOptions::default()
         },
         &overrides,
     )

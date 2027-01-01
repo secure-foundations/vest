@@ -87,11 +87,8 @@ impl<'a> Generator<'a> {
                     value
                 }
             }
-            Type::Boolean
-            | Type::Null
-            | Type::UtcTime
-            | Type::Enumerated(_)
-            | Type::ObjectIdentifier => false,
+            Type::Boolean | Type::Null | Type::UtcTime | Type::Enumerated(_) => false,
+            Type::ObjectIdentifier => self.options.borrow_oids,
             Type::UniversalString(_) => false,
             Type::RelativeOid
             | Type::GeneralString(_)

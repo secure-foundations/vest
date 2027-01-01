@@ -648,7 +648,11 @@ impl<'a> Generator<'a> {
             },
             Type::BitString(_) => backend_primitive("BitStringTlvFmt", "BIT_STRING", false),
             Type::ObjectIdentifier => {
-                backend_primitive("ObjectIdentifierTlvFmt", "OBJECT_IDENTIFIER", false)
+                if self.options.borrow_oids {
+                    backend_primitive("ObjectIdentifierRefTlvFmt", "OBJECT_IDENTIFIER_REF", false)
+                } else {
+                    backend_primitive("ObjectIdentifierTlvFmt", "OBJECT_IDENTIFIER", false)
+                }
             }
             Type::Real => backend_primitive("RealTlvFmt", "REAL", false),
             Type::Null => backend_primitive("NullTlvFmt", "NULL", false),
@@ -1270,6 +1274,9 @@ impl<'a> Generator<'a> {
                 }
                 EncodingRules::Ber => "vest_lib::asn1::BitStringOwned".to_string(),
             },
+            Type::ObjectIdentifier if self.options.borrow_oids => {
+                format!("vest_lib::asn1::ObjectIdentifierRef<{lifetime}>")
+            }
             Type::ObjectIdentifier => "vest_lib::asn1::ObjectIdentifier".to_string(),
             Type::Real => format!("vest_lib::asn1::Real<{lifetime}, {}>", rule.display()),
             Type::Null => "()".to_string(),

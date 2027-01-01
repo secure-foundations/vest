@@ -53,6 +53,9 @@ impl EncodingRules {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CodegenOptions {
     pub encoding_rules: EncodingRules,
+    /// Represent OBJECT IDENTIFIER values as borrowed `ObjectIdentifierRef`s
+    /// instead of allocating `ObjectIdentifier`s.
+    pub borrow_oids: bool,
 }
 
 pub fn generate(schema: &SchemaModule) -> Result<String, CodegenError> {
@@ -240,6 +243,12 @@ impl<'a> Generator<'a> {
             ));
             if self.options.encoding_rules == EncodingRules::Der {
                 output.line(format_args!("use vest_lib::asn1::der::{{SetFmt, SET}};"));
+            }
+            if self.options.borrow_oids {
+                output.line(format_args!(
+                    "use vest_lib::asn1::{}::{{ObjectIdentifierRefTlvFmt, OBJECT_IDENTIFIER_REF}};",
+                    self.options.encoding_rules.module()
+                ));
             }
         }
         output.line(format_args!(

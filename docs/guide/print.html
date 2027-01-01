@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a99bb173.js";
+            window.path_to_searchindex_js = "searchindex-f54c98f8.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-ec169036.js"></script>
@@ -2032,6 +2032,16 @@ definition may contain a DER child because a DER encoding is valid BER. However,
 a DER definition cannot depend on a BER definition without violating DER
 canonicality. Conflicting transitive overrides are rejected and require an
 explicit rule boundary.</p>
+<h2 id="borrowed-object-identifiers"><a class="header" href="#borrowed-object-identifiers">Borrowed object identifiers</a></h2>
+<p>By default every <code>OBJECT IDENTIFIER</code> parses to an owned
+<code>vest_lib::asn1::ObjectIdentifier</code>, which decodes the arcs into a <code>Vec</code>.
+<code>--borrow-oids</code> emits <code>ObjectIdentifierRef&lt;'a&gt;</code> instead, which borrows the
+validated contents octets from the input and does not allocate. It has the
+same <code>ObjectIdentifierSpec</code> specification, so proofs about the generated
+formats are unchanged. Every type that contains an OID then takes a lifetime
+parameter.</p>
+<pre><code class="language-console">vest_asn1 --borrow-oids schema.asn1 -o generated.rs
+</code></pre>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="asn1-tutorial"><a class="header" href="#asn1-tutorial">ASN.1 tutorial</a></h1>
 <p>In this tutorial, we’ll generate a parser and a serializer from a small ASN.1
@@ -2420,7 +2430,10 @@ under DER, and only when the schema already lists the fields in canonical order.
 strings borrow from the input. BER strings may arrive fragmented across constructed
 encodings and are flattened into owned values, which is why BER modules need the
 <code>alloc</code> feature where the equivalent DER module may not. <code>BMPString</code> and
-<code>UniversalString</code> are always owned, since their wire form is not UTF-8.</p>
+<code>UniversalString</code> are always owned, since their wire form is not UTF-8.
+<code>OBJECT IDENTIFIER</code> values decode to an owned <code>ObjectIdentifier</code> by default;
+<code>--borrow-oids</code> emits the borrowed <code>ObjectIdentifierRef</code> instead, under both
+DER and BER.</p>
 <p><strong>High tag numbers and disjointness.</strong> <code>CHOICE</code>, <code>OPTIONAL</code>, and <code>DEFAULT</code> need
 alternatives/adjacent fields to be provably disjoint. The generated proof covers
 the 256 possible leading identifier octets: tags 0 through 30 are exact, but all

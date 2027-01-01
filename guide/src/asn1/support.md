@@ -100,6 +100,9 @@ strings borrow from the input. BER strings may arrive fragmented across construc
 encodings and are flattened into owned values, which is why BER modules need the
 `alloc` feature where the equivalent DER module may not. `BMPString` and
 `UniversalString` are always owned, since their wire form is not UTF-8.
+`OBJECT IDENTIFIER` values decode to an owned `ObjectIdentifier` by default;
+`--borrow-oids` emits the borrowed `ObjectIdentifierRef` instead, under both
+DER and BER.
 
 **High tag numbers and disjointness.** `CHOICE`, `OPTIONAL`, and `DEFAULT` need
 alternatives/adjacent fields to be provably disjoint. The generated proof covers
