@@ -21,7 +21,8 @@ pub use codegen::{
 pub use error::{CodegenError, Error};
 pub use frontend::ast::{Definition, Module, Type};
 pub use frontend::{
-    ast, parse as parse_synta, ParseError, SchemaModule, SchemaValue, SchemaValueAssignment,
+    ast, parse as parse_synta, parse_with_max_depth as parse_synta_with_max_depth, ParseError,
+    SchemaModule, SchemaValue, SchemaValueAssignment, DEFAULT_MAX_NESTING_DEPTH,
 };
 
 /// Parse one complete ASN.1 module with the locally maintained Synta frontend.
@@ -31,6 +32,11 @@ pub use frontend::{
 /// separately by [`generate`].
 pub fn parse(source: &str) -> Result<SchemaModule, Error> {
     Ok(parse_synta(source)?)
+}
+
+/// Parse one complete ASN.1 module with an explicit maximum nesting depth.
+pub fn parse_with_max_depth(source: &str, max_depth: usize) -> Result<SchemaModule, Error> {
+    Ok(parse_synta_with_max_depth(source, max_depth)?)
 }
 
 /// Parse an ASN.1 module and generate nominal Vest DER formats.
@@ -56,6 +62,22 @@ pub fn compile_with_rule_overrides(
     definition_rules: &std::collections::BTreeMap<String, EncodingRules>,
 ) -> Result<String, Error> {
     let module = parse(source)?;
+    Ok(generate_with_rule_overrides(
+        &module,
+        options,
+        definition_rules,
+    )?)
+}
+
+/// Parse and generate an ASN.1 module with definition-global encoding-rule
+/// overrides and an explicit maximum type/constraint nesting depth.
+pub fn compile_with_rule_overrides_and_max_depth(
+    source: &str,
+    options: CodegenOptions,
+    definition_rules: &std::collections::BTreeMap<String, EncodingRules>,
+    max_depth: usize,
+) -> Result<String, Error> {
+    let module = parse_with_max_depth(source, max_depth)?;
     Ok(generate_with_rule_overrides(
         &module,
         options,

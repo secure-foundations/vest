@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs;
 use std::path::PathBuf;
-use vest_asn1::{CodegenOptions, EncodingRules};
+use vest_asn1::{CodegenOptions, EncodingRules, DEFAULT_MAX_NESTING_DEPTH};
 
 #[derive(Clone, Copy, ValueEnum)]
 enum Rules {
@@ -43,6 +43,10 @@ struct Args {
     /// Use BER for NAME and its transitive dependencies (repeatable)
     #[arg(long, value_name = "NAME")]
     ber_definition: Vec<String>,
+
+    /// Maximum ASN.1 type/constraint nesting depth
+    #[arg(long, value_name = "N", default_value_t = DEFAULT_MAX_NESTING_DEPTH)]
+    max_depth: usize,
 }
 
 fn main() {
@@ -72,7 +76,12 @@ fn run(args: Args) -> Result<(), Box<dyn Error>> {
     let options = CodegenOptions {
         encoding_rules: args.rules.into(),
     };
-    let generated = vest_asn1::compile_with_rule_overrides(&source, options, &definition_rules)?;
+    let generated = vest_asn1::compile_with_rule_overrides_and_max_depth(
+        &source,
+        options,
+        &definition_rules,
+        args.max_depth,
+    )?;
     if let Some(output) = args.output {
         fs::write(&output, generated).map_err(|error| format!("{}: {error}", output.display()))?;
     } else {
